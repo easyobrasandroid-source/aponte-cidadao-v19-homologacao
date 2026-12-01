@@ -1672,10 +1672,43 @@ function v19NormalizarChamado(r){return {
 window.v19NormalizarChamado=v19NormalizarChamado;
 let v19ChamadosConsultaSeq=0;
 window.v19InvalidarConsultaChamados=()=>{ ++v19ChamadosConsultaSeq; };
+// O histórico só existe após uma conclusão anterior, e a view SECURITY INVOKER
+// respeita o RLS para consórcio, cidade, empresa e garantia. Dados não são gravados.
+async function v19BuscarReincidencias(){
+  const usuario=SB_SESSION?.user?.id;
+  if(!usuario)throw new Error('Sessão ausente.');
+  const rows=[],tamanho=500;
+  for(let offset=0;offset<20000;offset+=tamanho){
+    if(SB_SESSION?.user?.id!==usuario)throw new Error('Sessão alterada na consulta.');
+    const batch=await sbFetch('v19_reincidencias?select=*&order=nova_abertura.desc,conclusao_anterior.desc'+
+      '&limit='+tamanho+'&offset='+offset);
+    if(!Array.isArray(batch))throw new Error('Resposta de reincidências inválida.');
+    rows.push(...batch);
+    if(batch.length<tamanho)return rows;
+  }
+  throw new Error('Histórico de reincidências maior que o limite seguro da consulta.');
+}
+function v19ReincidenciasDoChamado(chamadoId){
+  return (Array.isArray(DB.reincidencias)?DB.reincidencias:[])
+    .filter(r=>r.chamado_id===chamadoId)
+    .sort((a,b)=>new Date(b.conclusao_anterior).getTime()-
+      new Date(a.conclusao_anterior).getTime());
+}
+window.v19ReincidenciasDoChamado=v19ReincidenciasDoChamado;
+function v19ReincidenciaTexto(dias){
+  const n=Math.max(0,Number(dias)||0);
+  return n===0?'menos de 1 dia':n+' dia'+(n===1?'':'s');
+}
+
 async function carregarChamadosDoBanco(todosParaRelatorio=false){
   const consultaSeq=++v19ChamadosConsultaSeq;
   try{
     const sbChamados = todosParaRelatorio?await sbGetChamadosRelatorio():await sbGetChamados();
+    let reincidencias=null,reincidenciasErro=false;
+    if(!todosParaRelatorio){
+      try{reincidencias=await v19BuscarReincidencias();}
+      catch(e){reincidenciasErro=true;console.warn('[V19] Reincidências não disponíveis:',e.message);}
+    }
     if(consultaSeq!==v19ChamadosConsultaSeq)return false;
     // O banco é a ÚNICA fonte de verdade: se a resposta não for uma lista válida
     // (erro/offline), NÃO mexe no que está na tela. Lista vazia é resultado válido
@@ -1687,6 +1720,10 @@ async function carregarChamadosDoBanco(todosParaRelatorio=false){
     sbNormalized.forEach(c=>{c._originalPayload=montarLinhaChamado(c);});
     // SUBSTITUI integralmente (sem mesclar registros locais não autorizados).
     DB.chamados = sbNormalized;
+    if(!todosParaRelatorio){
+      DB.reincidencias=Array.isArray(reincidencias)?reincidencias:[];
+      DB.reincidenciasErro=reincidenciasErro;
+    }
     atualizarBadgeChamados();
     console.log('[Supabase] ✅ lista carregada do banco:', DB.chamados.length, 'chamados');
     return true;
