@@ -929,6 +929,28 @@ function v19CidadesFiltro(){
 window.v19CidadesFiltro=v19CidadesFiltro;
 // A RPC existente recebe um endereço de texto; manter o mesmo contrato evita
 // alterar funções e gatilhos homologados. O número é preservado no endereço.
+// V19 817: exibir o código reduzido, preservando o original em todos os relacionamentos.
+function v19ProtocoloCurto(c){
+  const existing=String(c?.protocolo_curto||'');
+  if(/^(CV|CP|AP)\d{2}-[A-F0-9]{12}$/.test(existing))return existing;
+  const uuid=String(c?._supaId||c?.id||'');
+  const consortium=String(c?.consorcio_id||'');
+  const data=new Date(c?.created_at||'');
+  if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(uuid)||
+    !Number.isFinite(data.getTime()))return String(c?.protocolo||'');
+  const prefix=consortium==='73cc692f-d184-488c-b289-b73f774a303d'?'CV':
+    consortium==='8fb9ffc2-9b36-43d2-8809-c6f26a943db3'?'CP':'AP';
+  return prefix+String(data.getUTCFullYear()%100).padStart(2,'0')+'-'+
+    uuid.replace(/-/g,'').slice(0,12).toUpperCase();
+}
+window.v19ProtocoloCurto=v19ProtocoloCurto;
+function v19ProtocoloLegado(valor){
+  const candidate=String(valor||'');
+  const found=(DB?.chamados||[]).find(c=>c.protocolo===candidate||
+    c._protocoloLegado===candidate);
+  return found?._protocoloLegado||candidate;
+}
+window.v19ProtocoloLegado=v19ProtocoloLegado;
 function v19NumeroEndereco(endereco){
   const m=String(endereco||'').match(/,\s*n[º°o.]?\s*([^,]{1,20})$/i);
   return m?m[1].trim():'';
@@ -1178,7 +1200,7 @@ function montarLinhaChamado(c){
   const area=['Urbana','Rural'].includes(c.area)?c.area:'Urbana';
   const statusValidos=['Novo','Recebido','Em programação','Em execução','Aguardando material','Aguard. material','Aguardando Garantia LED','Em atraso','Concluído'];
   return {
-    protocolo:c.protocolo, cidade:c.cidade,
+    protocolo:c._protocoloLegado||c.protocolo, cidade:c.cidade,
     cidade_id:c.cidade_id||null, consorcio_id:c.consorcio_id||null,
     bairro:c.bairro||null, endereco:c.endereco||null, referencia:c.referencia||null,
     area, tipo:c.tipo||'', qtd:Math.max(1,parseInt(c.qtd,10)||1),
@@ -1620,20 +1642,13 @@ window.v19StatusSLA=v19StatusSLALinha;
 
 // ═══ CHAMADOS ═══
 // Resposta atrasada de consulta nao pode ressuscitar chamado recem arquivado.
-let v19ChamadosConsultaSeq=0;
-window.v19InvalidarConsultaChamados=()=>{ ++v19ChamadosConsultaSeq; };
-async function carregarChamadosDoBanco(todosParaRelatorio=false){
-  const consultaSeq=++v19ChamadosConsultaSeq;
-  try{
-    const sbChamados = todosParaRelatorio?await sbGetChamadosRelatorio():await sbGetChamados();
-    if(consultaSeq!==v19ChamadosConsultaSeq)return false;
-    // O banco é a ÚNICA fonte de verdade: se a resposta não for uma lista válida
-    // (erro/offline), NÃO mexe no que está na tela. Lista vazia é resultado válido
-    // e SUBSTITUI o estado — banco vazio ⇒ tela vazia (sem resquício local).
-    if(!Array.isArray(sbChamados)) return false;
-    // Defesa adicional: nunca mostrar excluidos nos indicadores, mapa ou relatorios.
-    const sbNormalized = sbChamados.filter(r=>r.arquivado_em==null).map(r=>({
-      id: r.protocolo, _supaId: r.id, protocolo: r.protocolo,
+function v19NormalizarChamado(r){return {
+
+      id: r.protocolo_curto||r.protocolo, _supaId: r.id,
+       protocolo: r.protocolo_curto||r.protocolo,
+       _protocoloLegado: r.protocolo,
+       protocolo_curto: r.protocolo_curto||null,
+       arquivado_em: r.arquivado_em||null,
       cidade_id: r.cidade_id, consorcio_id: r.consorcio_id, empresa_id: r.empresa_id,
       cidade: r.cidade||'', bairro: r.bairro||'', endereco: r.endereco||'',
       referencia: r.referencia||'', obs: r.observacoes||'', area: r.area||'Urbana', tipo: r.tipo||'',
@@ -1653,7 +1668,21 @@ async function carregarChamadosDoBanco(todosParaRelatorio=false){
       garantia_dt: r.garantia_dt||null, garantia_user: r.garantia_user||null,
       data: r.created_at ? new Date(r.created_at).toLocaleDateString('pt-BR') : '',
       hora: r.created_at ? new Date(r.created_at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}) : '',
-    }));
+};}
+window.v19NormalizarChamado=v19NormalizarChamado;
+let v19ChamadosConsultaSeq=0;
+window.v19InvalidarConsultaChamados=()=>{ ++v19ChamadosConsultaSeq; };
+async function carregarChamadosDoBanco(todosParaRelatorio=false){
+  const consultaSeq=++v19ChamadosConsultaSeq;
+  try{
+    const sbChamados = todosParaRelatorio?await sbGetChamadosRelatorio():await sbGetChamados();
+    if(consultaSeq!==v19ChamadosConsultaSeq)return false;
+    // O banco é a ÚNICA fonte de verdade: se a resposta não for uma lista válida
+    // (erro/offline), NÃO mexe no que está na tela. Lista vazia é resultado válido
+    // e SUBSTITUI o estado — banco vazio ⇒ tela vazia (sem resquício local).
+    if(!Array.isArray(sbChamados)) return false;
+    // Defesa adicional: nunca mostrar excluidos nos indicadores, mapa ou relatorios.
+    const sbNormalized = sbChamados.filter(r=>r.arquivado_em==null).map(v19NormalizarChamado);
     // Fotografia do payload original: só os campos realmente alterados serão enviados no PATCH.
     sbNormalized.forEach(c=>{c._originalPayload=montarLinhaChamado(c);});
     // SUBSTITUI integralmente (sem mesclar registros locais não autorizados).
