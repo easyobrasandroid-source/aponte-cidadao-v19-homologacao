@@ -1501,6 +1501,61 @@ function navChamados(statusFilter, label){
   vChamados(b,t,a);
 }
 
+// Navegação por UUID: funciona também para chamados antigos fora dos 500 recentes.
+window.v19AbrirChamadoReincidente=async function(id){
+  const uuid=String(id||'');
+  if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(uuid)||
+     !SB_SESSION?.access_token)return;
+  let c=(DB.chamados||[]).find(ch=>ch._supaId===uuid);
+  if(c){abrirDrawer(c.id);return;}
+  const usuario=SB_SESSION.user.id;
+  try{
+    const rows=await sbFetch('chamados?id=eq.'+encodeURIComponent(uuid)+'&select=*&limit=1');
+    if(SB_SESSION?.user?.id!==usuario)throw new Error('A sessão foi alterada.');
+    if(!Array.isArray(rows)||rows.length!==1){
+      showToast('O chamado anterior não está disponível para este perfil.','aviso');return;
+    }
+    const raw=rows[0];
+    if(raw.arquivado_em){
+      // Arquivados: ficha apenas de leitura. Não inserir registro arquivado nos KPIs.
+      document.getElementById('v19-reincidencia-antiga-modal')?.remove();
+      const modal=document.createElement('div');modal.id='v19-reincidencia-antiga-modal';
+      modal.style.cssText='position:fixed;inset:0;background:#142a49aa;z-index:30000;'+
+        'display:flex;align-items:center;justify-content:center;padding:18px';
+      modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');
+      const card=document.createElement('section');
+      card.style.cssText='background:#fff;padding:20px;border-radius:13px;max-width:660px;'+
+        'width:100%;max-height:85vh;overflow:auto;box-shadow:0 18px 35px #172a3b40';
+      const title=document.createElement('h3');
+      title.textContent='Chamado anterior arquivado — '+(raw.protocolo_curto||raw.protocolo);
+      card.appendChild(title);
+      for(const [label,value] of [
+        ['Status',raw.status],['Município',raw.cidade],
+        ['Endereço',(raw.endereco||'')+' · '+(raw.bairro||'')],
+        ['Problema',raw.tipo],
+        ['Abertura',raw.created_at?new Date(raw.created_at).toLocaleString('pt-BR'):'—'],
+        ['Conclusão',raw.completed_at?new Date(raw.completed_at).toLocaleString('pt-BR'):'—'],
+        ['Observações',raw.observacoes||'Não informadas']
+      ]){
+        const row=document.createElement('p');
+        row.style.cssText='font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6';
+        const b=document.createElement('strong');b.textContent=label+': ';
+        row.append(b,document.createTextNode(String(value||'—')));card.appendChild(row);
+      }
+      const close=document.createElement('button');close.className='btn btn-primary';
+      close.textContent='Fechar';close.addEventListener('click',()=>modal.remove());
+      card.appendChild(close);modal.appendChild(card);
+      modal.addEventListener('click',e=>{if(e.target===modal)modal.remove()});
+      document.body.appendChild(modal);return;
+    }
+    c=v19NormalizarChamado(raw);
+    c._originalPayload=montarLinhaChamado(c);
+    // Registro temporário apenas para o drawer. Próxima consulta restaura os 500 recentes.
+    DB.chamados.push(c);
+    abrirDrawer(c.id);
+  }catch(e){showToast('Não foi possível abrir o chamado anterior: '+String(e.message||e),'erro');}
+};
+
 // ═══ DASHBOARD ═══
 function vDashboard(b,t,a,semConsulta=false){
   t.textContent='Dashboard gerencial';
@@ -1596,6 +1651,42 @@ const slaCumprido=slaConcluidos.length ? Math.round(slaDentro*100/slaConcluidos.
     +'<div class="card"><div class="card-title">Tipos de problema</div>'+tabela(c=>c.tipo)+'</div>'
     +'<div class="card"><div class="card-title">Aberturas por mês</div>'+tabela(c=>dateKey(c.created_at))+'</div>'
     +'</div>';
+  // As reincidências são separadas dos chamados ainda em execução ou duplicados.
+  const reincPresentes=filtrados.map(ch=>v19ReincidenciasDoChamado(ch._supaId)[0]).filter(Boolean);
+  const somaDias=reincPresentes.reduce((s,r)=>s+Number(r.dias_apos_conclusao||0),0);
+  const mediaDias=reincPresentes.length?Math.round(somaDias/reincPresentes.length):0;
+  const enderecosDistintos=new Set(reincPresentes.map(r=>r.cidade_id+'|'+r.bairro+'|'+r.endereco)).size;
+  const linhasReinc=reincPresentes.sort((x,y)=>new Date(y.nova_abertura)-new Date(x.nova_abertura));
+  const link=(uuid,code)=>'<button type="button" style="cursor:pointer;border:none;background:none;'+
+    'color:#195d9a;text-decoration:underline;font-weight:750;font-size:11px" '+
+    'onclick="v19AbrirChamadoReincidente(\''+esc(uuid)+'\')">'+esc(code||'Ver chamado')+'</button>';
+  const tabelaReinc=linhasReinc.slice(0,20).map(x=>
+    '<tr style="background:#fffaf0;border-bottom:1px solid #f1e2c7">'+
+    '<td style="padding:10px;font-size:11px">'+esc(x.cidade)+'</td>'+
+    '<td style="padding:10px;font-size:11px">'+esc(x.endereco)+'</td>'+
+    '<td style="padding:10px">'+link(x.chamado_id,x.protocolo)+'</td>'+
+    '<td style="padding:10px">'+link(x.chamado_anterior_id,x.protocolo_anterior)+'</td>'+
+    '<td style="padding:10px;font-weight:700;color:#8a5a1b;white-space:nowrap">'+
+      esc(v19ReincidenciaTexto(x.dias_apos_conclusao))+'</td></tr>').join('');
+  b.insertAdjacentHTML('beforeend','<section class="card" style="margin-top:16px;border-top:3px solid #d6a04c">'+
+    '<div class="card-title">↻ Reincidências por endereço</div>'+
+    '<p style="font-size:12px;color:var(--gray-500)">Somente novas ocorrências no mesmo endereço, '+
+    'após um chamado anterior concluído. Intervalo desde a conclusão do reparo.</p>'+
+    (DB.reincidenciasErro?
+       '<p style="color:#a04426;font-size:12px">Não foi possível carregar o histórico de reincidências. '+
+       'Os demais dados do Dashboard permanecem disponíveis.</p>':
+      '<div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:14px">'+
+        '<div class="kpi2">Chamados reincidentes: <strong>'+reincPresentes.length+'</strong></div>'+
+        '<div class="kpi2">Endereços: <strong>'+enderecosDistintos+'</strong></div>'+
+        '<div class="kpi2">Intervalo médio: <strong>'+mediaDias+' dia(s)</strong></div></div>'+
+       (linhasReinc.length?'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">'+
+       '<thead><tr><th>Cidade</th><th>Endereço</th><th>Novo chamado</th>'+
+       '<th>Chamado anterior</th><th>Após reparo</th></tr></thead><tbody>'+tabelaReinc+
+       '</tbody></table></div>'+
+       (linhasReinc.length>20?'<p style="font-size:11px;color:var(--gray-500)">'+
+       'Mostrando 20 reincidências recentes no período. Abra os chamados para consultar o histórico completo.</p>':'')
+       :'<p style="font-size:12px;color:var(--gray-500)">Nenhuma reincidência encontrada no período.</p>'))+
+    '</section>');
 }
 
 // ═══ SLA V19 — regra única baseada nos dados de SLA da linha do banco ═══
