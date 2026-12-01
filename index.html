@@ -548,7 +548,7 @@ tbody tr:last-child td{border-bottom:none;}
     <div class="form-card" style="padding:2rem">
       <div style="font-size:20px;font-weight:800;margin-bottom:4px">Consultar minha solicitação</div>
       <div style="font-size:13px;color:var(--gray-500);margin-bottom:1.5rem">Informe o número completo do protocolo recebido ao registrar o chamado.</div>
-      <div class="field" style="margin-bottom:10px"><label>Número do protocolo</label><input type="text" id="consulta-input" placeholder="V19P-..." maxlength="37" autocomplete="off" spellcheck="false" style="font-family:'JetBrains Mono',monospace;font-size:14px"></div>
+      <div class="field" style="margin-bottom:10px"><label>Número do protocolo</label><input type="text" id="consulta-input" placeholder="CV26-... ou protocolo antigo" maxlength="37" autocomplete="off" spellcheck="false" style="font-family:'JetBrains Mono',monospace;font-size:14px"></div>
       <button id="consulta-botao" class="btn btn-primary" style="width:100%;justify-content:center;padding:11px;font-size:13px" onclick="consultarProtocolo()">Consultar</button>
       <div id="consulta-result" style="margin-top:1.25rem;display:none"></div>
     </div>
@@ -1157,7 +1157,7 @@ async function sbBaixaEstoque(materialId, qtdUsada){
 // Registrar material usado no chamado
 async function sbSaveChamadoMaterial(protocolo, materialId, qtd, precoUnit){
   try{
-    const rows_ch = await sbSelect('chamados', 'protocolo=eq.'+encodeURIComponent(protocolo)+'&select=id');
+    const rows_ch = await sbSelect('chamados', 'protocolo=eq.'+encodeURIComponent(v19ProtocoloLegado(protocolo))+'&select=id');
     if(!rows_ch?.[0]?.id) return false;
     await sbFetch('chamado_materiais', 'POST', {
       chamado_id: rows_ch[0].id,
@@ -1281,7 +1281,7 @@ async function sbUpdateStatus(protocolo, status, completedAt){
   try{
     const upd = {status, updated_at: new Date().toISOString()};
     if(completedAt) upd.completed_at = completedAt;
-    await sbFetch('chamados?protocolo=eq.' + encodeURIComponent(protocolo), 'PATCH', upd);
+    await sbFetch('chamados?protocolo=eq.' + encodeURIComponent(v19ProtocoloLegado(protocolo)), 'PATCH', upd);
     console.log('[Supabase] ✅ status:', protocolo, '→', status);
     return true;
   }catch(e){ console.warn('[Supabase] atualizar status:', e.message); return false; }
@@ -1291,7 +1291,7 @@ async function sbSaveHistorico(protocolo, entries){
   if(!entries?.length) return false;
   try{
     // Buscar UUID do chamado pelo protocolo
-    const rows_ch = await sbFetch('chamados?protocolo=eq.' + encodeURIComponent(protocolo) + '&select=id');
+    const rows_ch = await sbFetch('chamados?protocolo=eq.' + encodeURIComponent(v19ProtocoloLegado(protocolo)) + '&select=id');
     if(!rows_ch?.[0]?.id) return false;
     const chamado_id = rows_ch[0].id;
     // Enviar apenas colunas que existem na tabela chamado_historico
@@ -1834,6 +1834,7 @@ function vChamados(b,t,a){
     // Busca livre — protocolo, rua, cidade, bairro, solicitante
     if(fbusca) r=r.filter(c=>
       (c.protocolo||'').toLowerCase().includes(fbusca)||
+      (c._protocoloLegado||'').toLowerCase().includes(fbusca)||
       (c.endereco||'').toLowerCase().includes(fbusca)||
       (c.cidade||'').toLowerCase().includes(fbusca)||
       (c.bairro||'').toLowerCase().includes(fbusca)||
@@ -2303,7 +2304,7 @@ async function renderMateriaisChamado(){
   let materiais = [];
   // Buscar do Supabase pelo chamado (fonte de verdade)
   try{
-    const rows_ch = await sbSelect('chamados', 'protocolo=eq.'+encodeURIComponent(CC.protocolo)+'&select=id');
+    const rows_ch = await sbSelect('chamados', 'protocolo=eq.'+encodeURIComponent(CC._protocoloLegado||CC.protocolo)+'&select=id');
     if(rows_ch?.[0]?.id){
       const mats = await sbSelect('chamado_materiais', 'chamado_id=eq.'+rows_ch[0].id);
       const catalogo = await sbSelect('materiais', '') || [];
@@ -2491,7 +2492,7 @@ async function confirmarMatChamado(){
   // A RPC exige o UUID do chamado no banco. Garante que o chamado está salvo.
   let chamadoUuid = CC._supaId;
   if(!chamadoUuid){
-    try{ const rows=await sbSelect('chamados','protocolo=eq.'+encodeURIComponent(CC.protocolo)+'&select=id'); chamadoUuid=rows&&rows[0]&&rows[0].id; }catch(e){}
+    try{ const rows=await sbSelect('chamados','protocolo=eq.'+encodeURIComponent(CC._protocoloLegado||CC.protocolo)+'&select=id'); chamadoUuid=rows&&rows[0]&&rows[0].id; }catch(e){}
   }
   if(!chamadoUuid){ const okSave=await sbSaveChamado(CC); if(okSave) chamadoUuid=CC._supaId; }
   if(!chamadoUuid){ showToast('❌ Não foi possível localizar o chamado no banco. Salve o chamado primeiro.','erro'); return; }
@@ -3266,9 +3267,9 @@ async function abrirHistoricoMovimentacao(){
   try{
     const movs = await sbSelect('chamado_materiais', 'order=created_at.desc&limit=200');
     const catalogo = await sbSelect('materiais', '') || [];
-    const chamados = await sbSelect('chamados', 'select=id,protocolo') || [];
+    const chamados = await sbSelect('chamados', 'select=id,protocolo,protocolo_curto') || [];
     const catMap = {}; catalogo.forEach(m=>catMap[m.id]=m.nome);
-    const chMap = {}; chamados.forEach(c=>chMap[c.id]=c.protocolo);
+    const chMap = {}; chamados.forEach(c=>chMap[c.id]=c.protocolo_curto||c.protocolo);
     const cont = document.getElementById('hist-mov-lista');
     if(!movs || !movs.length){
       cont.innerHTML = '<div style="text-align:center;color:#9ca3af;padding:20px">Nenhuma movimentação registrada ainda.</div>';
@@ -5621,7 +5622,7 @@ async function salvarChamadoInterno(){
     // e exiba "SLA não apurável" até o F5.
     const sincronizado=await carregarChamadosDoBanco();
     showView('chamados');
-    showToast('✅ Chamado '+result.protocolo+' registrado no banco; '+prazo+'.','ok');
+    showToast('✅ Chamado '+v19ProtocoloCurto({id:result.id,consorcio_id:_cidadeConsorcio?.[city.id],created_at:result.created_at,protocolo:result.protocolo})+' registrado no banco; '+prazo+'.','ok');
     if(!sincronizado)
       showToast('⚠ O chamado foi gravado, mas a listagem não pôde ser sincronizada. Atualize a tela para conferir.','aviso');
   }catch(e){
@@ -5928,8 +5929,8 @@ async function consultarProtocolo(){
   if(!uuidRx.test(consorcioId)){
     aviso('Acesse a consulta pelo link oficial do seu consórcio.',true);return;
   }
-  if(!/^V19P-[A-F0-9]{32}$/.test(input)){
-    aviso('Digite o protocolo completo iniciado por V19P-.',true);return;
+  if(!/^(?:V19P-[A-F0-9]{32}|(?:CV|CP)[0-9]{2}-[A-F0-9]{12})$/.test(input)){
+    aviso('Informe o protocolo reduzido CV/CP ou o protocolo antigo completo.',true);return;
   }
   const botao=document.getElementById('consulta-botao');
   if(botao?.disabled)return;
