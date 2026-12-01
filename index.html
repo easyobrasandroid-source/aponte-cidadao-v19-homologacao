@@ -548,7 +548,7 @@ tbody tr:last-child td{border-bottom:none;}
     <div class="form-card" style="padding:2rem">
       <div style="font-size:20px;font-weight:800;margin-bottom:4px">Consultar minha solicitação</div>
       <div style="font-size:13px;color:var(--gray-500);margin-bottom:1.5rem">Informe o número completo do protocolo recebido ao registrar o chamado.</div>
-      <div class="field" style="margin-bottom:10px"><label>Número do protocolo</label><input type="text" id="consulta-input" placeholder="CV26-... ou protocolo antigo" maxlength="37" autocomplete="off" spellcheck="false" style="font-family:'JetBrains Mono',monospace;font-size:14px"></div>
+      <div class="field" style="margin-bottom:10px"><label>Número do protocolo</label><input type="text" id="consulta-input" placeholder="13 dígitos ou protocolo antigo" maxlength="37" autocomplete="off" spellcheck="false" style="font-family:'JetBrains Mono',monospace;font-size:14px"></div>
       <button id="consulta-botao" class="btn btn-primary" style="width:100%;justify-content:center;padding:11px;font-size:13px" onclick="consultarProtocolo()">Consultar</button>
       <div id="consulta-result" style="margin-top:1.25rem;display:none"></div>
     </div>
@@ -6229,10 +6229,10 @@ window.addEventListener('DOMContentLoaded', ()=>{
   </div>
 </div>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer onload="v19InitTurnstile()" onerror="console.warn('[Portal] Turnstile não carregou')"></script>
-<script src="./v19.js?v=817-protocolo-reincidencia" defer></script>
+<script src="./v19.js?v=821-numero-global" defer></script>
 <script src="./v19-fotos.js?v=663-historico-unico" defer></script>
 <script src="./v19-relatorios.js?v=815-reclamante" defer></script>
-<script src="./v19-config.js?v=817-protocolo-reincidencia" defer></script>
+<script src="./v19-config.js?v=821-numero-global" defer></script>
 <script src="./v19-tipos.js" defer></script>
 <script src="./v19-assumir.js?v=817-protocolo-reincidencia" defer></script>
 <script src="./v19-designacao.js?v=817-protocolo-reincidencia" defer></script>
@@ -6252,14 +6252,14 @@ window.addEventListener('DOMContentLoaded', ()=>{
 <!-- Etapa 561: cadastro de material EXCLUSIVO pela propria empresa. -->
 <script src="./v19-estoque-cadastro.js" defer></script>
 <!-- Etapa 576: baixa transacional pela empresa responsavel, via RPC V19. -->
-<script src="./v19-chamado-estoque.js?v=817-protocolo-reincidencia" defer></script>
+<script src="./v19-chamado-estoque.js?v=821-numero-global" defer></script>
 <!-- Etapa 583: editar e estornar consumos reais via RPCs da empresa de origem. -->
 <script src="./v19-chamado-ajustes.js?v=808-recebido" defer></script>
 <!-- Etapa 641: edição auditada de dados operacionais via RPC, sem PATCH direto. -->
 <script src="./v19-chamado-edicao.js?v=817-protocolo-reincidencia" defer></script>
 <!-- Etapa 647: ficha de impressão A4, sem JSON bruto. -->
 <script src="./v19-chamado-impressao.js?v=804" defer></script>
-<script src="./v19-operacoes-novas.js?v=817-protocolo-reincidencia" defer></script>
+<script src="./v19-operacoes-novas.js?v=821-numero-global" defer></script>
 <script src="./v19-login-legal.js?v=801" defer></script>
 <script src="./v19-ronda-publico.js?v=802" defer></script>
 <!-- Mobile navigation only: no data, auth or API modifications. -->
