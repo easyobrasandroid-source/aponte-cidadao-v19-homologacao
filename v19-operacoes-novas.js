@@ -24,7 +24,7 @@ function canArchive(c){
    (CU.perfil==='consorcio'||(CU.perfil==='empresa'&&
      !!CU.empresa_id&&CU.empresa_id===c.empresa_id));
 }
-function loadArchived(){return sbFetch('chamados?arquivado_em=not.is.null&select=id,protocolo,protocolo_curto,aberto_por_usuario_id,consorcio_id,empresa_id,cidade,tipo,status,arquivado_em,arquivado_por_nome,arquivado_motivo,updated_at&order=arquivado_em.desc&limit=500');}
+function loadArchived(){return sbFetch('chamados?arquivado_em=not.is.null&select=id,protocolo,protocolo_curto,protocolo_numerico,aberto_por_usuario_id,consorcio_id,empresa_id,cidade,tipo,status,arquivado_em,arquivado_por_nome,arquivado_motivo,updated_at&order=arquivado_em.desc&limit=500');}
 async function changeArchive(c,action){
  if(!canArchive(c))return;
  const archive=action==='arquivar';
@@ -190,7 +190,7 @@ async function viewArchive(){
     const row=elem('div',listing,null,'padding:13px 4px;border-top:1px solid #e2e8f0;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;');
     if(master){
       const cb=elem('input',row);cb.type='checkbox';cb.checked=selected.has(x.id);
-      cb.setAttribute('aria-label','Selecionar '+(x.protocolo_curto||x.protocolo));
+      cb.setAttribute('aria-label','Selecionar '+(x.protocolo_numerico||x.protocolo_curto||x.protocolo));
       cb.style.cssText='width:18px;height:18px;accent-color:#1453a2;cursor:pointer;';
       cb.addEventListener('change',()=>{
        if(cb.checked)selected.add(x.id);else selected.delete(x.id);
@@ -198,13 +198,13 @@ async function viewArchive(){
       });
     }
     const box=elem('div',row,null,'flex:1;min-width:200px;');
-    elem('div',box,(x.protocolo_curto||x.protocolo)+' — '+x.cidade,'font-size:13px;font-weight:800;');
+    elem('div',box,(x.protocolo_numerico||x.protocolo_curto||x.protocolo)+' — '+x.cidade,'font-size:13px;font-weight:800;');
     elem('div',box,x.tipo+' | '+x.status,'font-size:12px;color:#475569;margin-top:4px;');
     elem('div',box,'Arquivado em '+new Date(x.arquivado_em).toLocaleString('pt-BR')+
       ' por '+(x.arquivado_por_nome||'Usuário')+' | Motivo: '+(x.arquivado_motivo||'Não informado'),
       'font-size:11px;color:#64748b;margin-top:5px;');
     button(row,'↩ Restaurar',()=>void changeArchive({
-      _supaId:x.id,protocolo:x.protocolo_curto||x.protocolo,
+      _supaId:x.id,protocolo:x.protocolo_numerico||x.protocolo_curto||x.protocolo,
       _protocoloLegado:x.protocolo,
       aberto_por_usuario_id:x.aberto_por_usuario_id,
       consorcio_id:x.consorcio_id,empresa_id:x.empresa_id,

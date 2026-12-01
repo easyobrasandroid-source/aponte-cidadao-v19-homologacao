@@ -278,14 +278,14 @@ window.vSLA=async function(b,t,a,consId){
     slaPreview=null;
     if(isEditable&&disponiveis){
       try{
-        const cs=await sbSelect('chamados','select=id,protocolo,protocolo_curto,area,tipo,status,sla_classificacao,sla_horas&consorcio_id=eq.'+
+        const cs=await sbSelect('chamados','select=id,protocolo,protocolo_curto,protocolo_numerico,area,tipo,status,sla_classificacao,sla_horas&consorcio_id=eq.'+
           encodeURIComponent(selectedCons)+'&arquivado_em=is.null&completed_at=is.null&sla_pausado=eq.false&status=neq.Concluído&order=created_at.desc&limit=250');
         if(Array.isArray(cs)&&selectedCons===(valid(consId)?consId:selectedCons)){
           slaChamados=cs;
           const opt=document.getElementById('v19-sla-chamado');
           if(opt&&b.isConnected){
             opt.innerHTML='<option value="">Selecione o chamado...</option>'+
-              cs.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.protocolo_curto||c.protocolo)+' · '+
+              cs.map(c=>'<option value="'+esc(c.id)+'">'+esc(c.protocolo_numerico||c.protocolo_curto||c.protocolo)+' · '+
                 esc(c.area)+' · '+esc(c.tipo)+' · '+esc(c.status)+'</option>').join('');
             window.v19OpcoesClassificacaoSLA();
           }
@@ -464,7 +464,7 @@ window.v19ClassificarChamadoSLA=async function(){
   const codigo=document.getElementById('v19-sla-classificacao')?.value;
   if(!item||!codigo){showToast('Selecione o chamado e a regra de SLA.','erro');return;}
   if(!confirm('Aplicar '+(slaEspeciais.find(x=>x.codigo===codigo)?.titulo||'prazo geral')+
-    ' ao chamado '+(item.protocolo_curto||item.protocolo)+'? Confirme que a ocorrência corresponde à classificação escolhida.'))return;
+    ' ao chamado '+(item.protocolo_numerico||item.protocolo_curto||item.protocolo)+'? Confirme que a ocorrência corresponde à classificação escolhida.'))return;
   slaSaving=true;
   const btn=document.getElementById('v19-sla-classificar');
   if(btn)btn.disabled=true;
