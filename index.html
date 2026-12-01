@@ -931,6 +931,8 @@ window.v19CidadesFiltro=v19CidadesFiltro;
 // alterar funções e gatilhos homologados. O número é preservado no endereço.
 // V19 817: exibir o código reduzido, preservando o original em todos os relacionamentos.
 function v19ProtocoloCurto(c){
+  const num=String(c?.protocolo_numerico||'');
+  if(/^\d{13}$/.test(num))return num;
   const existing=String(c?.protocolo_curto||'');
   if(/^(CV|CP|AP)\d{2}-[A-F0-9]{12}$/.test(existing))return existing;
   const uuid=String(c?._supaId||c?.id||'');
@@ -947,6 +949,7 @@ window.v19ProtocoloCurto=v19ProtocoloCurto;
 function v19ProtocoloLegado(valor){
   const candidate=String(valor||'');
   const found=(DB?.chamados||[]).find(c=>c.protocolo===candidate||
+    c.protocolo_numerico===candidate||c.protocolo_curto===candidate||
     c._protocoloLegado===candidate);
   return found?._protocoloLegado||candidate;
 }
@@ -1527,7 +1530,7 @@ window.v19AbrirChamadoReincidente=async function(id){
       card.style.cssText='background:#fff;padding:20px;border-radius:13px;max-width:660px;'+
         'width:100%;max-height:85vh;overflow:auto;box-shadow:0 18px 35px #172a3b40';
       const title=document.createElement('h3');
-      title.textContent='Chamado anterior arquivado — '+(raw.protocolo_curto||raw.protocolo);
+      title.textContent='Chamado anterior arquivado — '+(raw.protocolo_numerico||raw.protocolo_curto||raw.protocolo);
       card.appendChild(title);
       for(const [label,value] of [
         ['Status',raw.status],['Município',raw.cidade],
@@ -1735,10 +1738,11 @@ window.v19StatusSLA=v19StatusSLALinha;
 // Resposta atrasada de consulta nao pode ressuscitar chamado recem arquivado.
 function v19NormalizarChamado(r){return {
 
-      id: r.protocolo_curto||r.protocolo, _supaId: r.id,
-       protocolo: r.protocolo_curto||r.protocolo,
+      id: r.protocolo_numerico||r.protocolo_curto||r.protocolo, _supaId: r.id,
+       protocolo: r.protocolo_numerico||r.protocolo_curto||r.protocolo,
        _protocoloLegado: r.protocolo,
        protocolo_curto: r.protocolo_curto||null,
+       protocolo_numerico: r.protocolo_numerico||null,
        arquivado_em: r.arquivado_em||null,
       cidade_id: r.cidade_id, consorcio_id: r.consorcio_id, empresa_id: r.empresa_id,
       cidade: r.cidade||'', bairro: r.bairro||'', endereco: r.endereco||'',
@@ -1963,6 +1967,7 @@ function vChamados(b,t,a){
     if(fbusca) r=r.filter(c=>
       (c.protocolo||'').toLowerCase().includes(fbusca)||
       (c._protocoloLegado||'').toLowerCase().includes(fbusca)||
+      (c.protocolo_curto||'').toLowerCase().includes(fbusca)||
       (c.endereco||'').toLowerCase().includes(fbusca)||
       (c.cidade||'').toLowerCase().includes(fbusca)||
       (c.bairro||'').toLowerCase().includes(fbusca)||
@@ -3434,9 +3439,9 @@ async function abrirHistoricoMovimentacao(){
   try{
     const movs = await sbSelect('chamado_materiais', 'order=created_at.desc&limit=200');
     const catalogo = await sbSelect('materiais', '') || [];
-    const chamados = await sbSelect('chamados', 'select=id,protocolo,protocolo_curto') || [];
+    const chamados = await sbSelect('chamados', 'select=id,protocolo,protocolo_curto,protocolo_numerico') || [];
     const catMap = {}; catalogo.forEach(m=>catMap[m.id]=m.nome);
-    const chMap = {}; chamados.forEach(c=>chMap[c.id]=c.protocolo_curto||c.protocolo);
+    const chMap = {}; chamados.forEach(c=>chMap[c.id]=c.protocolo_numerico||c.protocolo_curto||c.protocolo);
     const cont = document.getElementById('hist-mov-lista');
     if(!movs || !movs.length){
       cont.innerHTML = '<div style="text-align:center;color:#9ca3af;padding:20px">Nenhuma movimentação registrada ainda.</div>';
@@ -5789,7 +5794,8 @@ async function salvarChamadoInterno(){
     // e exiba "SLA não apurável" até o F5.
     const sincronizado=await carregarChamadosDoBanco();
     showView('chamados');
-    showToast('✅ Chamado '+v19ProtocoloCurto({id:result.id,consorcio_id:result.consorcio_id,created_at:result.created_at,protocolo:result.protocolo})+' registrado no banco; '+prazo+'.','ok');
+    const criado=(DB.chamados||[]).find(c=>c._supaId===result.id);
+    showToast('✅ Chamado '+(criado?.protocolo||v19ProtocoloCurto({id:result.id,consorcio_id:result.consorcio_id,created_at:result.created_at,protocolo:result.protocolo}))+' registrado no banco; '+prazo+'.','ok');
     if(!sincronizado)
       showToast('⚠ O chamado foi gravado, mas a listagem não pôde ser sincronizada. Atualize a tela para conferir.','aviso');
   }catch(e){
@@ -6096,8 +6102,8 @@ async function consultarProtocolo(){
   if(!uuidRx.test(consorcioId)){
     aviso('Acesse a consulta pelo link oficial do seu consórcio.',true);return;
   }
-  if(!/^(?:V19P-[A-F0-9]{32}|(?:CV|CP)[0-9]{2}-[A-F0-9]{12})$/.test(input)){
-    aviso('Informe o protocolo reduzido CV/CP ou o protocolo antigo completo.',true);return;
+  if(!/^(?:[0-9]{13}|V19P-[A-F0-9]{32}|(?:CV|CP)[0-9]{2}-[A-F0-9]{12})$/.test(input)){
+    aviso('Informe o protocolo numérico de 13 dígitos ou um protocolo antigo válido.',true);return;
   }
   const botao=document.getElementById('consulta-botao');
   if(botao?.disabled)return;
