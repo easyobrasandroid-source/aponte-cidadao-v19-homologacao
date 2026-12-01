@@ -229,7 +229,7 @@ window.v19SalvarEdicaoChamado=async function(){
       p_chamado_id:c._supaId,p_alteracoes:changes,
       p_atualizado_em:c.updated_at,p_status_esperado:c.status
     });
-    if(result?.ok!==true||result.id!==c._supaId||result.protocolo!==c.protocolo||
+    if(result?.ok!==true||result.id!==c._supaId||result.protocolo!==(c._protocoloLegado||c.protocolo)||
        !result.updated_at)
       throw new Error('O servidor não confirmou o registro. Verifique antes de reenviar.');
     const carregou=await carregarChamadosDoBanco();
