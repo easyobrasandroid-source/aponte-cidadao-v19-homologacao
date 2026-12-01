@@ -15,6 +15,10 @@ ALTER TABLE public.chamados ADD COLUMN protocolo_curto text GENERATED ALWAYS AS 
 ALTER TABLE public.chamados ADD CONSTRAINT v19_protocolo_curto_formato CHECK
  (protocolo_curto ~ '^(CV|CP|AP)[0-9]{2}-[A-F0-9]{12}$');
 CREATE UNIQUE INDEX v19_chamados_protocolo_curto_unique ON public.chamados(protocolo_curto);
+-- Apoio à consulta de históricos concluídos, sem modificar os dados dos chamados.
+CREATE INDEX v19_reincidencias_concluidos_idx
+ ON public.chamados(consorcio_id,cidade_id,completed_at)
+ WHERE status='Concluído' AND completed_at IS NOT NULL;
 CREATE OR REPLACE FUNCTION public.consultar_protocolo(p_protocolo text, p_consorcio_id uuid)
  RETURNS TABLE(protocolo text, tipo text, status text, created_at timestamp with time zone, cidade text)
  LANGUAGE sql
