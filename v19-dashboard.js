@@ -56,6 +56,47 @@
       '.v19d-muted{font-size:11px;color:var(--gray-500)}' +
       '@media(max-width:970px){.v19d-grid,.v19d-grid.equal{grid-template-columns:minmax(0,1fr)}}' +
       '@media(max-width:680px){.app-shell:has(.v19d-grid) .sidebar{width:52px}.app-shell:has(.v19d-grid) .sb-logo{padding:10px 0;justify-content:center}.app-shell:has(.v19d-grid) .sb-logo>div:last-child,.app-shell:has(.v19d-grid) .sb-user>div:last-child{display:none}.app-shell:has(.v19d-grid) .sb-user{justify-content:center;padding:8px 0}.app-shell:has(.v19d-grid) .sbi{font-size:0;padding:12px 0;justify-content:center}.app-shell:has(.v19d-grid) .sbi .ico{font-size:19px;width:auto}.app-shell:has(.v19d-grid) .sbi .sbadge,.app-shell:has(.v19d-grid) .sb-lbl{display:none}.app-shell:has(.v19d-grid) .sb-footer{padding:8px 0}.app-shell:has(.v19d-grid) .sb-logout{font-size:0;justify-content:center}.app-shell:has(.v19d-grid) .sb-logout:before{content:"⇥";font-size:20px}.app-shell:has(.v19d-grid) .int-main{min-width:0}.app-shell:has(.v19d-grid) .topbar{height:auto;min-height:52px;align-items:flex-start;gap:8px;flex-wrap:wrap;padding:10px 9px}.app-shell:has(.v19d-grid) .topbar-title{font-size:14px}.app-shell:has(.v19d-grid) .topbar-right{width:100%;min-width:0;display:flex;flex-wrap:wrap;gap:5px}.app-shell:has(.v19d-grid) .topbar-right select,.app-shell:has(.v19d-grid) .topbar-right input{min-width:0;max-width:100%;font-size:12px}.app-shell:has(.v19d-grid) .body{padding:8px;min-width:0}.app-shell:has(.v19d-grid) .alerts-bar{font-size:11px;padding:8px 10px;margin-bottom:10px}.app-shell:has(.v19d-grid) .kpi-grid,.app-shell:has(.v19d-grid) .kpi-grid2{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:10px}.app-shell:has(.v19d-grid) .kpi{padding:12px 9px;min-width:0;min-height:104px}.app-shell:has(.v19d-grid) .kpi-val{font-size:24px}.app-shell:has(.v19d-grid) .kpi-label{font-size:9px}.app-shell:has(.v19d-grid) .kpi-sub{font-size:10px}.app-shell:has(.v19d-grid) .kpi2{min-width:0;padding:10px 8px;font-size:11px;gap:5px;flex-wrap:wrap}.app-shell:has(.v19d-grid) .v19d-grid,.app-shell:has(.v19d-grid) .v19d-grid.equal{grid-template-columns:minmax(0,1fr);gap:8px;margin-top:8px}.app-shell:has(.v19d-grid) .v19d-grid>.card{min-width:0;padding:12px}.app-shell:has(.v19d-grid) .v19d-canvas{height:220px}.app-shell:has(.v19d-grid) .v19d-table{font-size:11px}}';
+
+    // Identidade visual V19-819: apenas CSS do dashboard.
+    s.textContent += `
+      #main-body:has(.v19d-modern) .alerts-bar{border-radius:10px;margin-bottom:15px}
+      .v19d-modern .kpi-grid{gap:12px}
+      .v19d-modern .kpi{border-radius:12px;box-shadow:0 3px 12px rgba(15,45,87,.06);transition:box-shadow .15s,transform .15s}
+      .v19d-modern .v19d-kpi-link:hover{box-shadow:0 5px 17px rgba(15,45,87,.14);transform:translateY(-1px)}
+      .v19d-modern .kpi-grid2{gap:12px}
+      .v19d-modern .kpi2{border-radius:10px}
+      .v19d-modern .card{border-radius:12px;border:1px solid #e1eaf4;box-shadow:0 3px 12px rgba(15,45,87,.06);min-width:0}
+      .v19d-modern .card-title{font-size:14px;font-weight:800;color:#10346b}
+      .v19d-modern .v19d-grid{grid-template-columns:minmax(0,1.45fr) minmax(260px,1fr)}
+      .v19d-modern .v19d-topcharts{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(220px,1fr) minmax(220px,1fr);gap:12px;margin-top:13px}
+      .v19d-modern .v19d-topcharts .v19d-canvas{height:235px}
+      .v19d-modern .v19d-section-hint{font-size:11px;color:#64748b;margin:4px 0 12px}
+      .v19d-modern .v19d-insights{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+      .v19d-modern .v19d-insight{border:1px solid #e4eaf1;border-radius:10px;padding:12px;min-width:0;background:#f8fafc;color:#163d6b;text-align:left;font:inherit}
+      .v19d-modern button.v19d-insight{cursor:pointer}
+      .v19d-modern button.v19d-insight:hover{box-shadow:0 2px 10px rgba(15,45,87,.15)}
+      .v19d-modern button.v19d-insight:focus-visible,.v19d-modern .v19d-actions button:focus-visible{outline:3px solid #267de4;outline-offset:2px}
+      .v19d-modern .v19d-insight small{display:block;font-size:10px;font-weight:700;margin-bottom:5px}
+      .v19d-modern .v19d-insight strong{font-size:17px;font-weight:850}
+      .v19d-modern .v19d-insight.red{background:#fff4f4;border-color:#f9d6d6;color:#a71825}
+      .v19d-modern .v19d-insight.amber{background:#fff8ef;border-color:#fae0bd;color:#a45a09}
+      .v19d-modern .v19d-insight.blue{background:#eef6ff;border-color:#d3e5fd;color:#124b91}
+      .v19d-modern .v19d-reinc{border:1px solid #eab66c;border-top:3px solid #dd8c1b;scroll-margin-top:72px;margin-top:14px}
+      .v19d-modern .v19d-reinc-head{display:flex;align-items:center;gap:9px}
+      .v19d-modern .v19d-reinc-note{padding:11px 13px;background:#fff7ec;border:1px solid #f4d5a6;border-radius:8px;color:#874d10;font-size:12px;margin:12px 0}
+      .v19d-modern .v19d-reinc-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+      .v19d-modern .v19d-metric{border:1px solid #e5ebf4;border-radius:9px;padding:12px;background:#fff}
+      .v19d-modern .v19d-metric span{display:block;font-size:10px;color:#60758e;margin-bottom:5px}
+      .v19d-modern .v19d-metric strong{font-size:17px;color:#15335e}
+      .v19d-modern .v19d-actions{display:flex;gap:6px;flex-wrap:wrap}
+      .v19d-modern .v19d-actions button{background:#f3f8ff;border:1px solid #a8c7f5;color:#1557a1;border-radius:6px;padding:6px 9px;cursor:pointer;font-size:11px;font-weight:750;white-space:nowrap}
+      .v19d-modern .v19d-actions button:hover{background:#e5f0ff}
+      .v19d-modern .v19d-tag{background:#fff4e2;border-radius:6px;padding:5px 7px;display:inline-block;white-space:nowrap;color:#84500c}
+      .v19d-modern .v19d-table tbody tr:hover{background:#f8fbff}
+      @media(max-width:1260px){.v19d-modern .v19d-topcharts{grid-template-columns:repeat(2,minmax(0,1fr))}.v19d-modern .v19d-topcharts>.card:first-child{grid-column:span 2}}
+      @media(max-width:970px){.v19d-modern .v19d-insights,.v19d-modern .v19d-reinc-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
+      @media(max-width:680px){.v19d-modern .v19d-topcharts{grid-template-columns:1fr}.v19d-modern .v19d-topcharts>.card:first-child{grid-column:auto}.v19d-modern .v19d-insights,.v19d-modern .v19d-reinc-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}}
+    `;
     document.head.appendChild(s);
     // Em layout compacto os labels continuam disponiveis em title/tecnologia assistiva.
     document.querySelectorAll('#pg-app .sidebar .sbi').forEach(el=>{
@@ -221,7 +262,7 @@
       ? alertas.map(([cor,tx])=>'<div class="v19d-alert" style="border-left-color:'+cor+'">'+esc(tx)+'</div>').join('')
       : '<p class="v19d-muted">Nenhum alerta apurado para os filtros selecionados.</p>';
 
-    b.innerHTML='<div class="alerts-bar"><strong>ℹ️ Dados do Supabase</strong> · Filtro de período pela data de abertura. '+
+    b.innerHTML='<div class="v19d-modern"><div class="alerts-bar"><strong>ℹ️ Dados do Supabase</strong> · Filtro de período pela data de abertura. '+
       'SLA calculado apenas quando há prazo e datas válidos. '+
       (parcial?'⚠️ Consulta limitada a 500 chamados: números podem estar incompletos.':'')+'</div>'+
       '<div class="kpi-grid">'+
@@ -235,26 +276,34 @@
       '<div class="kpi2">⚡ Garantia LED: <strong>'+garantia+'</strong></div>'+
       '<div class="kpi2">🎯 SLA cumprido: <strong>'+porcentagem(concluidosNoPrazo,concluidosAvaliaveis.length)+'</strong></div>'+
       '</div>'+
-      '<div class="v19d-grid">'+
-      '<div class="card"><div class="card-title">Evolução mensal — dados reais</div>'+
+      '<div class="v19d-topcharts">'+
+      '<div class="card"><div class="card-title">📈 Evolução mensal — dados reais</div>'+
       '<div class="v19d-caption">Aberturas e conclusões dos chamados que passaram pelo filtro de abertura.</div>'+
       '<div class="v19d-canvas"><canvas id="v19d-meses"></canvas></div></div>'+
-      '<div class="card"><div class="card-title">Distribuição por status</div>'+
+      '<div class="card"><div class="card-title">◉ Distribuição por status</div>'+
       '<div class="v19d-canvas"><canvas id="v19d-status"></canvas></div></div>'+
-      '</div>'+
-      '<div class="v19d-grid equal">'+
-      '<div class="card"><div class="card-title">Tipos de problema</div>'+
+      '<div class="card"><div class="card-title">⚙ Tipos de problema</div>'+
       '<div class="v19d-canvas"><canvas id="v19d-tipos"></canvas></div></div>'+
-      '<div class="card"><div class="card-title">Chamados por município</div>'+
-      '<div class="v19d-canvas"><canvas id="v19d-cidades"></canvas></div></div>'+
       '</div>'+
       '<div class="v19d-grid">'+
-      '<div class="card"><div class="card-title">Desempenho por município</div>'+
+      '<div class="card"><div class="card-title">▥ Desempenho por município</div>'+
       '<p class="v19d-caption">Percentual de SLA considera somente conclusões avaliáveis.</p>'+
       '<div class="v19d-overflow"><table class="v19d-table"><thead><tr>'+
       '<th>Município</th><th>Chamados</th><th>Concluídos</th><th>Atrasados</th><th>SLA cumprido</th>'+
       '</tr></thead><tbody>'+linhas+'</tbody></table></div></div>'+
-      '<div class="card"><div class="card-title">Alertas gerenciais reais</div>'+
+      '<div class="card"><div class="card-title">▤ Chamados por município</div>'+
+      '<div class="v19d-canvas"><canvas id="v19d-cidades"></canvas></div></div>'+
+      '</div>'+
+      '<section class="card" style="margin-top:13px">'+
+      '<div class="card-title">⚡ Insights rápidos</div>'+
+      '<p class="v19d-section-hint">Pontos de atenção calculados com os mesmos filtros e dados do painel.</p>'+
+      '<div class="v19d-insights">'+
+      '<button type="button" class="v19d-insight red" onclick="navChamados(&quot;dash_atraso&quot;,&quot;Em atraso (SLA)&quot;)"><small>⚠ SLA vencido · Ver chamados</small><strong>'+atraso+' chamado(s)</strong></button>'+
+      '<div class="v19d-insight amber" title="Indicador informativo: janela de até 12 horas"><small>◷ Vencendo em até 12 horas</small><strong>'+proximos+' chamado(s)</strong></div>'+
+      '<button type="button" class="v19d-insight amber" onclick="document.getElementById(&quot;v19d-reincidencias&quot;)?.scrollIntoView({behavior:&quot;smooth&quot;,block:&quot;start&quot;})"><small>↻ Reincidências · Ver histórico</small><strong id="v19d-insight-reinc">—</strong></button>'+
+      '<div class="v19d-insight blue"><small>▥ Municípios com chamados atrasados</small><strong>'+porMunicipio.filter(c=>c.atrasos>0).length+' município(s)</strong></div>'+
+      '</div></section>'+
+      '<div class="card" style="margin-top:13px"><div class="card-title">Alertas gerenciais reais</div>'+
       '<p class="v19d-caption">Situação no instante desta consulta; sem estimativas de estoque.</p>'+
       alertasHtml+'</div>'+
       '</div>';
@@ -268,19 +317,36 @@
     relacoes.forEach(r=>{if(!porNovo.has(r.chamado_id))porNovo.set(r.chamado_id,r);});
     const casos=[...porNovo.values()].sort((x,y)=>new Date(y.nova_abertura)-new Date(x.nova_abertura));
     const media=casos.length?Math.round(casos.reduce((s,r)=>s+Number(r.dias_apos_conclusao||0),0)/casos.length):0;
+    const menorQueDia=casos.length>0 && casos.every(r=>Number(r.dias_apos_conclusao)===0);
     const locais=new Set(casos.map(r=>[r.cidade_id,r.bairro,r.endereco].join('|'))).size;
     const linkReinc=(id,codigo)=>'<button type="button" style="border:0;background:none;color:#195d9a;text-decoration:underline;cursor:pointer;font-weight:700" onclick="v19AbrirChamadoReincidente(&quot;'+esc(id)+'&quot;)">'+esc(codigo||'Ver chamado')+'</button>';
     const intervalo=r=>Number(r.dias_apos_conclusao)===0?'menos de 1 dia':Number(r.dias_apos_conclusao)+' dia(s)';
-    const linhasReinc=casos.slice(0,20).map(r=>'<tr><td>'+esc(r.cidade)+'</td><td>'+esc(r.endereco)+'</td><td>'+linkReinc(r.chamado_id,r.protocolo)+'</td><td>'+linkReinc(r.chamado_anterior_id,r.protocolo_anterior)+'</td><td>'+esc(intervalo(r))+'</td></tr>').join('');
-    b.insertAdjacentHTML('beforeend','<section class="card" style="margin-top:14px;border-top:3px solid #d6a04c">'+
-      '<div class="card-title">↻ Reincidências por endereço</div>'+
-      '<p class="v19d-caption">Ocorrências no mesmo endereço após a conclusão de um chamado anterior.</p>'+
+    const linhasReinc=casos.slice(0,20).map(r=>
+      '<tr><td>'+esc(r.cidade)+'</td><td>'+esc(r.endereco)+'</td>'+
+      '<td>'+linkReinc(r.chamado_id,r.protocolo)+'</td>'+
+      '<td>'+linkReinc(r.chamado_anterior_id,r.protocolo_anterior)+'</td>'+
+      '<td><span class="v19d-tag">'+esc(intervalo(r))+'</span></td>'+
+      '<td><div class="v19d-actions">'+
+      '<button type="button" onclick="v19AbrirChamadoReincidente(&quot;'+esc(r.chamado_id)+'&quot;)">Ver chamado</button>'+
+      '<button type="button" onclick="v19AbrirChamadoReincidente(&quot;'+esc(r.chamado_anterior_id)+'&quot;)">Ver anterior / histórico</button>'+
+      '</div></td></tr>').join('');
+    const cidadeMais=new Map();
+    casos.forEach(r=>cidadeMais.set(r.cidade,(cidadeMais.get(r.cidade)||0)+1));
+    const lider=[...cidadeMais].sort((a,b)=>b[1]-a[1])[0];
+    const valorMedia=menorQueDia?'menos de 1 dia':media+' dia(s)';
+    document.getElementById('v19d-insight-reinc').textContent=DB.reincidenciasErro?'Indisponível':casos.length+' chamado(s)';
+    b.insertAdjacentHTML('beforeend','<section id="v19d-reincidencias" class="card v19d-reinc">'+
+      '<div class="card-title v19d-reinc-head">⚠ Reincidências por endereço</div>'+
+      '<div class="v19d-reinc-note"><strong>Atenção:</strong> ocorrências no mesmo endereço após a conclusão de um chamado anterior.</div>'+
       (DB.reincidenciasErro?'<p class="v19d-alert">Histórico indisponível nesta consulta. Os demais indicadores permanecem disponíveis.</p>':
-      '<div class="kpi-grid2"><div class="kpi2">Chamados reincidentes: <strong>'+casos.length+'</strong></div>'+
-      '<div class="kpi2">Endereços: <strong>'+locais+'</strong></div>'+
-      '<div class="kpi2">Intervalo médio: <strong>'+media+' dia(s)</strong></div></div>'+
-      (casos.length?'<div class="v19d-overflow"><table class="v19d-table"><thead><tr><th>Município</th><th>Endereço</th><th>Novo chamado</th><th>Chamado anterior</th><th>Após reparo</th></tr></thead><tbody>'+linhasReinc+'</tbody></table></div>':
-      '<p class="v19d-muted">Nenhuma reincidência identificada para os filtros selecionados.</p>'))+'</section>');
+      '<div class="v19d-reinc-metrics">'+
+      '<div class="v19d-metric"><span>↻ Chamados reincidentes</span><strong>'+casos.length+'</strong></div>'+
+      '<div class="v19d-metric"><span>⌖ Endereços afetados</span><strong>'+locais+'</strong></div>'+
+      '<div class="v19d-metric"><span>◷ Intervalo médio após reparo</span><strong>'+valorMedia+'</strong></div>'+
+      '<div class="v19d-metric"><span>▥ Cidade com mais reincidências</span><strong>'+esc(lider?lider[0]+' ('+lider[1]+')':'Nenhuma')+'</strong></div>'+
+      '</div>'+
+      (casos.length?'<div class="v19d-overflow"><table class="v19d-table"><thead><tr><th>Município</th><th>Endereço</th><th>Novo chamado</th><th>Anterior concluído</th><th>Após reparo</th><th>Ações</th></tr></thead><tbody>'+linhasReinc+'</tbody></table></div>':
+      '<p class="v19d-muted">Nenhuma reincidência identificada para os filtros selecionados.</p>'))+'</section></div>');
 
     if(!total){
       for(const id of ['v19d-meses','v19d-status','v19d-tipos','v19d-cidades']){
