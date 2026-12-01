@@ -5789,7 +5789,7 @@ async function salvarChamadoInterno(){
     // e exiba "SLA não apurável" até o F5.
     const sincronizado=await carregarChamadosDoBanco();
     showView('chamados');
-    showToast('✅ Chamado '+v19ProtocoloCurto({id:result.id,consorcio_id:_cidadeConsorcio?.[city.id],created_at:result.created_at,protocolo:result.protocolo})+' registrado no banco; '+prazo+'.','ok');
+    showToast('✅ Chamado '+v19ProtocoloCurto({id:result.id,consorcio_id:result.consorcio_id,created_at:result.created_at,protocolo:result.protocolo})+' registrado no banco; '+prazo+'.','ok');
     if(!sincronizado)
       showToast('⚠ O chamado foi gravado, mas a listagem não pôde ser sincronizada. Atualize a tela para conferir.','aviso');
   }catch(e){
