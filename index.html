@@ -1897,11 +1897,12 @@ function vChamados(b,t,a){
       const sl=calcSLA(c);
       const slaHtml=`<div><span class="${sl.cls}">${sl.txt}</span><div class="sla-prog" style="margin-top:3px"><div class="sla-bar" style="width:${sl.pct}%;background:${sl.cls==='sla-late'?'var(--red)':sl.cls==='sla-warn'?'var(--amber)':'var(--green)'}"></div></div></div>`;
       const checked=SEL.has(c.id)?'checked':'';
-      return`<tr id="row-${c.id}" onclick="abrirDrawer('${c.id}')" style="${SEL.has(c.id)?'background:var(--brand-light);':''}">
+      const reinc=v19ReincidenciasDoChamado(c._supaId)[0];
+      return`<tr id="row-${c.id}" onclick="abrirDrawer('${c.id}')" style="${SEL.has(c.id)?'background:var(--brand-light);':reinc?'background:#fff9ec;':''}">
         <td onclick="event.stopPropagation()" style="width:36px;padding:11px 8px">
           <input type="checkbox" ${checked} style="width:15px;height:15px;accent-color:var(--brand);cursor:pointer" onchange="toggleSel('${c.id}',this.checked)">
         </td>
-        <td><span class="proto-link" title="${String(c.protocolo||'').replace(/&/g,'&amp;').replace(/\"/g,'&quot;').replace(/</g,'&lt;')}">${c.protocolo.length>24?c.protocolo.slice(0,8)+'…'+c.protocolo.slice(-11):c.protocolo}</span></td>
+        <td><span class="proto-link" title="${String(c.protocolo||'').replace(/&/g,'&amp;').replace(/\"/g,'&quot;').replace(/</g,'&lt;')}">${c.protocolo.length>24?c.protocolo.slice(0,8)+'…'+c.protocolo.slice(-11):c.protocolo}</span>${reinc?'<div style="font-size:10px;color:#986111;margin-top:4px;font-weight:700">↻ Reincidência · '+v19ReincidenciaTexto(reinc.dias_apos_conclusao)+'</div>':''}</td>
         <td>${c.cidade}</td>
         <td>${escaparCidadeHTML(c.bairro||'')}/${escaparCidadeHTML(c.endereco||'')}</td>
         <td>💡 ${c.tipo}</td>
@@ -2212,6 +2213,7 @@ function v19PassoPermitido(c,i){
 function abrirDrawer(id){
   CC=DB.chamados.find(c=>c.id===id);if(!CC)return;
   const c=CC;
+  const reincidenciasDoChamado=v19ReincidenciasDoChamado(c._supaId);
   window.v19AcoesChamadoArquivo?.(c);
   // Consulta da etapa 570: somente empresa vinculada. Consumo ainda bloqueado.
   const materialBtn=document.getElementById('dw-add-material-chamado');
@@ -2227,7 +2229,11 @@ function abrirDrawer(id){
     'var(--green)':'var(--amber)';
   const descricaoSLA=sl?.estado||'Não apurável';
   const sufixoSLA=sl?.pausado?'':' (estimativa)';
-  document.getElementById('dw-chips').innerHTML=`<span class="tag ${stm[c.status]||'tag-gray'}">${c.status}</span><span style="font-size:11px;color:${sc};font-weight:600">⏱ ${descricaoSLA}${sufixoSLA}</span><span style="font-size:11px;color:var(--gray-400)">📍 ${c.cidade}</span>`;
+  document.getElementById('dw-chips').innerHTML=`<span class="tag ${stm[c.status]||'tag-gray'}">${c.status}</span><span style="font-size:11px;color:${sc};font-weight:600">⏱ ${descricaoSLA}${sufixoSLA}</span><span style="font-size:11px;color:var(--gray-400)">📍 ${c.cidade}</span>`+
+    (reincidenciasDoChamado.length?
+      '<span style="background:#fff2d9;border:1px solid #e9c88b;color:#805414;'+
+      'padding:3px 8px;font-size:10px;border-radius:20px;font-weight:800">↻ Reincidência · '+
+      v19ReincidenciaTexto(reincidenciasDoChamado[0].dias_apos_conclusao)+'</span>':'');
   const emGarantia=v19GarantiaLED(c);
   const temGarantiaHistorica=String(c.garantia_tipo||'').trim().toUpperCase()==='LED';
   const stepLbls=['Recebido','Programado','Em execução','Aguard. mat.','Concluído'];
@@ -2310,6 +2316,39 @@ function abrirDrawer(id){
   resumoObsTexto.textContent=String(c.obs||'').trim()||'Nenhuma observação registrada.';
   resumoObs.append(resumoObsTitulo,resumoObsTexto);
   document.getElementById('dw-dados').appendChild(resumoObs);
+  if(reincidenciasDoChamado.length){
+    const bloco=document.createElement('section');
+    bloco.style.cssText='margin-top:13px;border:1px solid #ecd5aa;border-left:4px solid #d6a04c;'+
+      'border-radius:10px;background:#fffaf1;padding:13px';
+    const titulo=document.createElement('div');
+    titulo.textContent='↻ Histórico de reincidências neste endereço';
+    titulo.style.cssText='font-size:13px;font-weight:800;color:#704b1b;margin-bottom:5px';
+    const texto=document.createElement('p');
+    texto.style.cssText='font-size:11px;color:#795f37;margin:3px 0 10px';
+    texto.textContent='Chamados anteriores concluídos antes desta abertura. '+
+      'Intervalo contado desde a conclusão anterior.';
+    bloco.append(titulo,texto);
+    for(const anterior of reincidenciasDoChamado){
+      const linha=document.createElement('div');
+      linha.style.cssText='display:flex;align-items:center;flex-wrap:wrap;gap:7px;'+
+        'border-top:1px solid #f1dfbd;padding:9px 0;font-size:12px';
+      const informacao=document.createElement('span');
+      const conclusao=new Date(anterior.conclusao_anterior);
+      informacao.textContent='↻ '+v19ReincidenciaTexto(anterior.dias_apos_conclusao)+
+        ' após a conclusão de '+(Number.isFinite(conclusao.getTime())?
+          conclusao.toLocaleDateString('pt-BR'):'data não disponível')+
+        ' · '+(anterior.tipo_anterior||'Problema não informado')+
+        (anterior.anterior_arquivado?' · Arquivado':'');
+      informacao.style.flex='1';
+      const abrir=document.createElement('button');
+      abrir.type='button';abrir.className='btn btn-ghost';
+      abrir.style.cssText='font-size:11px;padding:5px 9px;font-weight:750';
+      abrir.textContent='Ver '+String(anterior.protocolo_anterior||'chamado anterior');
+      abrir.addEventListener('click',()=>void window.v19AbrirChamadoReincidente?.(anterior.chamado_anterior_id));
+      linha.append(informacao,abrir);bloco.appendChild(linha);
+    }
+    document.getElementById('dw-dados').appendChild(bloco);
+  }
   const autorAberturaEl=document.getElementById('dw-aberto-por');
   if(autorAberturaEl)autorAberturaEl.textContent=String(c.aberto_por_nome||'').trim()||'Não registrado';
   if(window.v19PrepararEdicaoChamado)window.v19PrepararEdicaoChamado(c);
