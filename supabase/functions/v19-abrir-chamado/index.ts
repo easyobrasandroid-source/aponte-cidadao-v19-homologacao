@@ -517,8 +517,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
       const consortiumId = uuid(body.consorcio_id);
       const protocol = asText(body.protocolo)?.trim().toUpperCase();
       const isShort=!!protocol && /^(CV|CP)[0-9]{2}-[A-F0-9]{12}$/.test(protocol);
+      const isNumeric=!!protocol && /^[0-9]{13}$/.test(protocol);
       if (!consortiumId || !protocol ||
-        (!isShort && !/^V19P-[A-F0-9]{32}$/.test(protocol))) {
+        (!isShort && !isNumeric && !/^V19P-[A-F0-9]{32}$/.test(protocol))) {
         return reply(400, { ok: false, erro: "PROTOCOLO_INVALIDO" }, origin);
       }
       // Separar a cota de consultas da cota de abertura de chamados.
@@ -579,7 +580,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
       // Excluidos nunca retornam na consulta publica.
       const verifyArchive=await fetch(
         supabaseUrl.replace(/\/+$/, "")+"/rest/v1/chamados?select=arquivado_em&"+
-        (isShort?"protocolo_curto":"protocolo")+"=eq."+
+        (isNumeric?"protocolo_numerico":isShort?"protocolo_curto":"protocolo")+"=eq."+
         encodeURIComponent(protocol)+"&consorcio_id=eq."+encodeURIComponent(consortiumId)+"&limit=1",{
           headers:{apikey:serviceRoleKey,authorization:"Bearer "+serviceRoleKey}
         });
@@ -707,9 +708,28 @@ Deno.serve(async (req: Request): Promise<Response> => {
         fotoSalva = false;
       }
     }
+    // Somente leitura apos a foto: o protocolo numerico tem sua origem no
+    // trigger do banco. Nunca derivar sequencia no navegador ou na Edge.
+    let numeroPublico: string | null = null;
+    try {
+      const numeroResp = await fetch(
+        supabaseUrl.replace(/\\/+$/, "") + "/rest/v1/chamados?select=protocolo_numerico&id=eq." +
+        encodeURIComponent(String(created.data.id)) +
+        "&consorcio_id=eq." + encodeURIComponent(payload.p_consorcio_id) + "&limit=1", {
+          headers: {apikey: serviceRoleKey, authorization: "Bearer " + serviceRoleKey},
+          cache: "no-store",
+        });
+      if (numeroResp.ok) {
+        const numeroRows = await numeroResp.json();
+        const valor = numeroRows?.[0]?.protocolo_numerico;
+        if (typeof valor === "string" && /^[0-9]{13}$/.test(valor)) numeroPublico = valor;
+      }
+    } catch (error) {
+      console.warn("[V19 portal] Consulta de numero do protocolo falhou");
+    }
     return reply(200, {
       ok: true,
-      protocolo: shortProtocol(created.data.id,payload.p_consorcio_id,created.data.created_at)||
+      protocolo: numeroPublico || shortProtocol(created.data.id,payload.p_consorcio_id,created.data.created_at)||
         created.data.protocolo,
       status: created.data.status,
       sla_horas: created.data.sla_horas,
