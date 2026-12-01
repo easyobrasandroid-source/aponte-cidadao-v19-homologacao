@@ -259,6 +259,29 @@
       alertasHtml+'</div>'+
       '</div>';
 
+    // Indicadores de reincidência no dashboard gerencial efetivamente exibido.
+    // Reutiliza a consulta sob RLS já carregada na rotina global.
+    const idsFiltrados=new Set(filtrados.map(c=>c._supaId).filter(Boolean));
+    const relacoes=(Array.isArray(DB.reincidencias)?DB.reincidencias:[])
+      .filter(r=>idsFiltrados.has(r.chamado_id));
+    const porNovo=new Map();
+    relacoes.forEach(r=>{if(!porNovo.has(r.chamado_id))porNovo.set(r.chamado_id,r);});
+    const casos=[...porNovo.values()].sort((x,y)=>new Date(y.nova_abertura)-new Date(x.nova_abertura));
+    const media=casos.length?Math.round(casos.reduce((s,r)=>s+Number(r.dias_apos_conclusao||0),0)/casos.length):0;
+    const locais=new Set(casos.map(r=>[r.cidade_id,r.bairro,r.endereco].join('|'))).size;
+    const linkReinc=(id,codigo)=>'<button type="button" style="border:0;background:none;color:#195d9a;text-decoration:underline;cursor:pointer;font-weight:700" onclick="v19AbrirChamadoReincidente(&quot;'+esc(id)+'&quot;)">'+esc(codigo||'Ver chamado')+'</button>';
+    const intervalo=r=>Number(r.dias_apos_conclusao)===0?'menos de 1 dia':Number(r.dias_apos_conclusao)+' dia(s)';
+    const linhasReinc=casos.slice(0,20).map(r=>'<tr><td>'+esc(r.cidade)+'</td><td>'+esc(r.endereco)+'</td><td>'+linkReinc(r.chamado_id,r.protocolo)+'</td><td>'+linkReinc(r.chamado_anterior_id,r.protocolo_anterior)+'</td><td>'+esc(intervalo(r))+'</td></tr>').join('');
+    b.insertAdjacentHTML('beforeend','<section class="card" style="margin-top:14px;border-top:3px solid #d6a04c">'+
+      '<div class="card-title">↻ Reincidências por endereço</div>'+
+      '<p class="v19d-caption">Ocorrências no mesmo endereço após a conclusão de um chamado anterior.</p>'+
+      (DB.reincidenciasErro?'<p class="v19d-alert">Histórico indisponível nesta consulta. Os demais indicadores permanecem disponíveis.</p>':
+      '<div class="kpi-grid2"><div class="kpi2">Chamados reincidentes: <strong>'+casos.length+'</strong></div>'+
+      '<div class="kpi2">Endereços: <strong>'+locais+'</strong></div>'+
+      '<div class="kpi2">Intervalo médio: <strong>'+media+' dia(s)</strong></div></div>'+
+      (casos.length?'<div class="v19d-overflow"><table class="v19d-table"><thead><tr><th>Município</th><th>Endereço</th><th>Novo chamado</th><th>Chamado anterior</th><th>Após reparo</th></tr></thead><tbody>'+linhasReinc+'</tbody></table></div>':
+      '<p class="v19d-muted">Nenhuma reincidência identificada para os filtros selecionados.</p>'))+'</section>');
+
     if(!total){
       for(const id of ['v19d-meses','v19d-status','v19d-tipos','v19d-cidades']){
         const c=document.getElementById(id);
