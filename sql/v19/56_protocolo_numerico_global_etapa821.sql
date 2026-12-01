@@ -67,21 +67,13 @@ AS $function$
           (btrim(p_protocolo) ~ '^(CV|CP)[0-9]{2}-[A-F0-9]{12}$'
             AND c.protocolo_curto=btrim(p_protocolo))
           OR
-          (btrim(p_protocolo) ~ '^[0-9]{13}
+          (btrim(p_protocolo) ~ '^[0-9]{13}$' AND c.protocolo_numerico=btrim(p_protocolo))
         )
         AND c.origem = 'Público'
         AND pc.portal_ativo IS TRUE
         AND pc.consulta_protocolo_ativo IS TRUE
     LIMIT 1;
 $function$;
- AND c.protocolo_numerico=btrim(p_protocolo))
-        )
-        AND c.origem = 'Público'
-        AND pc.portal_ativo IS TRUE
-        AND pc.consulta_protocolo_ativo IS TRUE
-    LIMIT 1;
-$function$;
-
 CREATE OR REPLACE VIEW public.v19_reincidencias WITH (security_invoker=true) AS
 WITH normalizados AS (
  SELECT c.id,c.consorcio_id,c.cidade_id,c.cidade,c.bairro,c.endereco,c.latitude,c.longitude,
