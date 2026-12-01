@@ -22,8 +22,7 @@ CREATE OR REPLACE FUNCTION public.consultar_protocolo(p_protocolo text, p_consor
  SET search_path TO ''
 AS $function$
     SELECT
-        CASE WHEN btrim(p_protocolo)=c.protocolo_curto
-          THEN c.protocolo_curto ELSE c.protocolo END AS protocolo,
+        CASE WHEN btrim(p_protocolo)=c.protocolo_curto THEN c.protocolo_curto ELSE c.protocolo END AS protocolo,
         c.tipo,
         c.status,
         c.created_at,
@@ -37,22 +36,10 @@ AS $function$
     WHERE
         c.consorcio_id = p_consorcio_id
         AND (
-          (btrim(p_protocolo) ~ '^V19P-[A-F0-9]{32}
-        AND c.origem = 'Público'
-        AND pc.portal_ativo IS TRUE
-        AND pc.consulta_protocolo_ativo IS TRUE
-    LIMIT 1;
-$function$
-
+          (btrim(p_protocolo) ~ '^V19P-[A-F0-9]{32}$'
             AND c.protocolo=btrim(p_protocolo))
           OR
-          (btrim(p_protocolo) ~ '^(CV|CP)[0-9]{2}-[A-F0-9]{12}
-        AND c.origem = 'Público'
-        AND pc.portal_ativo IS TRUE
-        AND pc.consulta_protocolo_ativo IS TRUE
-    LIMIT 1;
-$function$
-
+          (btrim(p_protocolo) ~ '^(CV|CP)[0-9]{2}-[A-F0-9]{12}$'
             AND c.protocolo_curto=btrim(p_protocolo))
         )
         AND c.origem = 'Público'
