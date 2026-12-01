@@ -335,7 +335,7 @@
     const lider=[...cidadeMais].sort((a,b)=>b[1]-a[1])[0];
     const valorMedia=menorQueDia?'menos de 1 dia':media+' dia(s)';
     document.getElementById('v19d-insight-reinc').textContent=DB.reincidenciasErro?'Indisponível':casos.length+' chamado(s)';
-    b.insertAdjacentHTML('beforeend','<section id="v19d-reincidencias" class="card v19d-reinc">'+
+    b.querySelector('.v19d-modern').insertAdjacentHTML('beforeend','<section id="v19d-reincidencias" class="card v19d-reinc">'+
       '<div class="card-title v19d-reinc-head">⚠ Reincidências por endereço</div>'+
       '<div class="v19d-reinc-note"><strong>Atenção:</strong> ocorrências no mesmo endereço após a conclusão de um chamado anterior.</div>'+
       (DB.reincidenciasErro?'<p class="v19d-alert">Histórico indisponível nesta consulta. Os demais indicadores permanecem disponíveis.</p>':
@@ -346,7 +346,7 @@
       '<div class="v19d-metric"><span>▥ Cidade com mais reincidências</span><strong>'+esc(lider?lider[0]+' ('+lider[1]+')':'Nenhuma')+'</strong></div>'+
       '</div>'+
       (casos.length?'<div class="v19d-overflow"><table class="v19d-table"><thead><tr><th>Município</th><th>Endereço</th><th>Novo chamado</th><th>Anterior concluído</th><th>Após reparo</th><th>Ações</th></tr></thead><tbody>'+linhasReinc+'</tbody></table></div>':
-      '<p class="v19d-muted">Nenhuma reincidência identificada para os filtros selecionados.</p>'))+'</section></div>');
+      '<p class="v19d-muted">Nenhuma reincidência identificada para os filtros selecionados.</p>'))+'</section>');
 
     if(!total){
       for(const id of ['v19d-meses','v19d-status','v19d-tipos','v19d-cidades']){
