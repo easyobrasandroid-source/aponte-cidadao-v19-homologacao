@@ -65,6 +65,21 @@ function uuid(value: unknown): string | null {
   return s && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(s) ? s : null;
 }
 
+
+/** Código público de 17 caracteres, compatível com a coluna gerada no Postgres.
+ * O UUID legado e seu protocolo original nunca são alterados. */
+function shortProtocol(id: unknown, consortiumId: unknown, createdAt: unknown): string | null {
+  const callId=uuid(id);
+  const consId=uuid(consortiumId);
+  const raw=asText(createdAt);
+  const date=raw?new Date(raw):null;
+  if(!callId||!consId||!date||!Number.isFinite(date.getTime()))return null;
+  const prefix=consId==="73cc692f-d184-488c-b289-b73f774a303d"?"CV":
+    consId==="8fb9ffc2-9b36-43d2-8809-c6f26a943db3"?"CP":"AP";
+  return prefix+String(date.getUTCFullYear()%100).padStart(2,"0")+"-"+
+    callId.replace(/-/g,"").slice(0,12).toUpperCase();
+}
+
 function normalizePhone(value: unknown): string {
   return (asText(value) ?? "").replace(/[^0-9]/g, "");
 }
@@ -501,7 +516,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
     if (body.acao === "consultar_protocolo") {
       const consortiumId = uuid(body.consorcio_id);
       const protocol = asText(body.protocolo)?.trim().toUpperCase();
-      if (!consortiumId || !protocol || !/^V19P-[A-F0-9]{32}$/.test(protocol)) {
+      const isShort=!!protocol && /^(CV|CP)[0-9]{2}-[A-F0-9]{12}$/.test(protocol);
+      if (!consortiumId || !protocol ||
+        (!isShort && !/^V19P-[A-F0-9]{32}$/.test(protocol))) {
         return reply(400, { ok: false, erro: "PROTOCOLO_INVALIDO" }, origin);
       }
       // Separar a cota de consultas da cota de abertura de chamados.
@@ -561,7 +578,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       }
       // Excluidos nunca retornam na consulta publica.
       const verifyArchive=await fetch(
-        supabaseUrl.replace(/\/+$/, "")+"/rest/v1/chamados?select=arquivado_em&protocolo=eq."+
+        supabaseUrl.replace(/\/+$/, "")+"/rest/v1/chamados?select=arquivado_em&"+
+        (isShort?"protocolo_curto":"protocolo")+"=eq."+
         encodeURIComponent(protocol)+"&consorcio_id=eq."+encodeURIComponent(consortiumId)+"&limit=1",{
           headers:{apikey:serviceRoleKey,authorization:"Bearer "+serviceRoleKey}
         });
@@ -691,7 +709,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
     return reply(200, {
       ok: true,
-      protocolo: created.data.protocolo,
+      protocolo: shortProtocol(created.data.id,payload.p_consorcio_id,created.data.created_at)||
+        created.data.protocolo,
       status: created.data.status,
       sla_horas: created.data.sla_horas,
       reutilizado: created.data.reutilizado === true,

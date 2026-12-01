@@ -16,10 +16,15 @@ function block(parent){return elem('div',parent,null,'background:white;border:1p
 function title(parent,label,subtitle){elem('h3',parent,label,'font-size:18px;font-weight:800;margin:0 0 8px;');if(subtitle)elem('p',parent,subtitle,'font-size:12px;color:#64748b;line-height:1.5;margin:0 0 15px;');}
 function err(parent,e){elem('p',parent,String(e?.message||e),'font-size:12px;color:#b91c1c;margin-top:8px;');}
 const ctx=()=>({body:document.getElementById('main-body'),title:document.getElementById('topbar-title'),actions:document.getElementById('topbar-actions')});
-function canArchive(c){return !!CU&&rolesArq.has(CU.perfil)&&!!c?._supaId&&
- (CU.perfil==='master'||(CU.consorcio_id===c.consorcio_id &&
- (CU.perfil==='consorcio'||CU.empresa_id===c.empresa_id)));}
-function loadArchived(){return sbFetch('chamados?arquivado_em=not.is.null&select=id,protocolo,consorcio_id,empresa_id,cidade,tipo,status,arquivado_em,arquivado_por_nome,arquivado_motivo,updated_at&order=arquivado_em.desc&limit=500');}
+function canArchive(c){
+ if(!CU||!rolesArq.has(CU.perfil)||!c?._supaId)return false;
+ if(CU.perfil==='master')return true;
+ return CU.consorcio_id===c.consorcio_id &&
+   !!CU.id && c.aberto_por_usuario_id===CU.id &&
+   (CU.perfil==='consorcio'||(CU.perfil==='empresa'&&
+     !!CU.empresa_id&&CU.empresa_id===c.empresa_id));
+}
+function loadArchived(){return sbFetch('chamados?arquivado_em=not.is.null&select=id,protocolo,protocolo_curto,aberto_por_usuario_id,consorcio_id,empresa_id,cidade,tipo,status,arquivado_em,arquivado_por_nome,arquivado_motivo,updated_at&order=arquivado_em.desc&limit=500');}
 async function changeArchive(c,action){
  if(!canArchive(c))return;
  const archive=action==='arquivar';
@@ -136,8 +141,10 @@ async function viewArchive(){
   const data=await loadArchived();
   if(!Array.isArray(data))throw new Error('Lista de excluídos indisponível.');
   if(!CU?.id)return;
-  const permitted=data.filter(x=>CU.perfil==='master'||(CU.consorcio_id===x.consorcio_id&&
-     (CU.perfil==='consorcio'||CU.empresa_id===x.empresa_id)));
+  const permitted=data.filter(x=>canArchive({
+    _supaId:x.id,consorcio_id:x.consorcio_id,empresa_id:x.empresa_id,
+    aberto_por_usuario_id:x.aberto_por_usuario_id
+  }));
   summary.textContent='Total de excluídos visíveis para seu perfil: '+permitted.length+
     (data.length>=500?' (exibindo os 500 registros mais recentes)':'');
   if(!permitted.length){
@@ -183,7 +190,7 @@ async function viewArchive(){
     const row=elem('div',listing,null,'padding:13px 4px;border-top:1px solid #e2e8f0;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap;');
     if(master){
       const cb=elem('input',row);cb.type='checkbox';cb.checked=selected.has(x.id);
-      cb.setAttribute('aria-label','Selecionar '+x.protocolo);
+      cb.setAttribute('aria-label','Selecionar '+(x.protocolo_curto||x.protocolo));
       cb.style.cssText='width:18px;height:18px;accent-color:#1453a2;cursor:pointer;';
       cb.addEventListener('change',()=>{
        if(cb.checked)selected.add(x.id);else selected.delete(x.id);
@@ -191,13 +198,17 @@ async function viewArchive(){
       });
     }
     const box=elem('div',row,null,'flex:1;min-width:200px;');
-    elem('div',box,x.protocolo+' — '+x.cidade,'font-size:13px;font-weight:800;');
+    elem('div',box,(x.protocolo_curto||x.protocolo)+' — '+x.cidade,'font-size:13px;font-weight:800;');
     elem('div',box,x.tipo+' | '+x.status,'font-size:12px;color:#475569;margin-top:4px;');
     elem('div',box,'Arquivado em '+new Date(x.arquivado_em).toLocaleString('pt-BR')+
       ' por '+(x.arquivado_por_nome||'Usuário')+' | Motivo: '+(x.arquivado_motivo||'Não informado'),
       'font-size:11px;color:#64748b;margin-top:5px;');
-    button(row,'↩ Restaurar',()=>void changeArchive({_supaId:x.id,protocolo:x.protocolo,
-      consorcio_id:x.consorcio_id,empresa_id:x.empresa_id,updated_at:x.updated_at},'restaurar'),'solid');
+    button(row,'↩ Restaurar',()=>void changeArchive({
+      _supaId:x.id,protocolo:x.protocolo_curto||x.protocolo,
+      _protocoloLegado:x.protocolo,
+      aberto_por_usuario_id:x.aberto_por_usuario_id,
+      consorcio_id:x.consorcio_id,empresa_id:x.empresa_id,
+      updated_at:x.updated_at},'restaurar'),'solid');
    }
    if(master){
     selectedCount.textContent=selected.size+' selecionado(s)';

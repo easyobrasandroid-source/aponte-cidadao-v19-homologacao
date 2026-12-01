@@ -96,7 +96,7 @@
     document.body.style.overflow='hidden';
     try {
       const [called,stocks]=await Promise.all([
-        sbSelect('chamados','select=id,consorcio_id,empresa_id,status,protocolo'+
+        sbSelect('chamados','select=id,consorcio_id,empresa_id,status,protocolo,protocolo_curto'+
           '&id=eq.'+encodeURIComponent(callId)+'&limit=1'),
         sbFetch('rpc/v19_listar_estoques_por_empresa',
           'POST',{p_consorcio_id:consortium})
@@ -116,7 +116,7 @@
         throw new Error('Consulta retornou estoque de outra empresa.');
       }
       results.replaceChildren();
-      addMessage(results,'Chamado '+(called[0].protocolo||''),
+      addMessage(results,'Chamado '+(called[0].protocolo_curto||called[0].protocolo||''),
         readStatuses.has(status)
           ? 'Status '+status+' · baixa de materiais permitida à empresa responsável.'
           : 'Status '+status+' · consumo não é permitido neste estado.');
@@ -188,7 +188,7 @@
             const confirmed=window.confirm(
               'REGISTRAR CONSUMO REAL NA V19?'+
               '\nEmpresa: '+String(r.empresa_nome||'')+
-              '\nChamado: '+String(called[0].protocolo||callId)+
+              '\nChamado: '+String(called[0].protocolo_curto||called[0].protocolo||callId)+
               '\nMaterial: '+name+
               '\nQuantidade: '+dec(qtyNum)+' '+unit+
               '\nSaldo exibido: '+dec(available)+' '+unit+
@@ -252,7 +252,7 @@
               results.replaceChildren();
               addMessage(results,'Consumo REGISTRADO com sucesso',
                 'Empresa: '+String(r.empresa_nome||'')+
-                ' · Chamado: '+String(called[0].protocolo||callId)+
+                ' · Chamado: '+String(called[0].protocolo_curto||called[0].protocolo||callId)+
                 ' · Material: '+name+
                 ' · Quantidade consumida: '+dec(qtyNum)+' '+unit+
                 ' · Saldo anterior confirmado: '+dec(before)+

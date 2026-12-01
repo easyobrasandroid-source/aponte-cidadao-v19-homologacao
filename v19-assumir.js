@@ -27,7 +27,7 @@ window.v19MostrarDisponiveis=async function(){
   try{
     const rows=await sbFetch('rpc/v19_listar_disponiveis','POST',{p_limite:100});
     if(!Array.isArray(rows))throw new Error('Lista inválida retornada pelo banco.');
-    const table=rows.map(c=>'<tr><td>'+esc(c.protocolo)+'</td>'+
+    const table=rows.map(c=>'<tr><td>'+esc(window.v19ProtocoloCurto?.({id:c.id,created_at:c.created_at,consorcio_id:CU.consorcio_id,protocolo:c.protocolo})||c.protocolo)+'</td>'+
       '<td>'+esc(c.cidade)+'</td><td>'+esc(c.bairro||'—')+'</td><td>'+esc(c.tipo)+'</td>'+
       '<td>'+esc(c.qtd)+'</td><td>'+esc(c.status)+'</td>'+
       '<td><button class="btn btn-save" onclick="v19AssumirChamado(\''+esc(c.id)+'\')">Assumir</button></td></tr>').join('');
@@ -57,7 +57,7 @@ window.v19AssumirChamado=async function(id){
     const resp=await sbFetch('rpc/v19_assumir_chamado','POST',{p_chamado_id:id});
     const item=Array.isArray(resp)?resp[0]:resp;
     if(item?.ok!==true)throw new Error(item?.erro||'A atribuição não foi confirmada.');
-    showToast('✅ Chamado '+esc(item.protocolo)+' atribuído à sua empresa.','ok');
+    showToast('✅ Chamado atribuído à sua empresa.','ok');
     fechar();
     const ok=await carregarChamadosDoBanco();
     if(!ok)throw new Error('Chamado atribuído. Atualize a página para recarregar a listagem.');

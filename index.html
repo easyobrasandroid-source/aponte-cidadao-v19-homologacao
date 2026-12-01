@@ -548,7 +548,7 @@ tbody tr:last-child td{border-bottom:none;}
     <div class="form-card" style="padding:2rem">
       <div style="font-size:20px;font-weight:800;margin-bottom:4px">Consultar minha solicitação</div>
       <div style="font-size:13px;color:var(--gray-500);margin-bottom:1.5rem">Informe o número completo do protocolo recebido ao registrar o chamado.</div>
-      <div class="field" style="margin-bottom:10px"><label>Número do protocolo</label><input type="text" id="consulta-input" placeholder="V19P-..." maxlength="37" autocomplete="off" spellcheck="false" style="font-family:'JetBrains Mono',monospace;font-size:14px"></div>
+      <div class="field" style="margin-bottom:10px"><label>Número do protocolo</label><input type="text" id="consulta-input" placeholder="CV26-... ou protocolo antigo" maxlength="37" autocomplete="off" spellcheck="false" style="font-family:'JetBrains Mono',monospace;font-size:14px"></div>
       <button id="consulta-botao" class="btn btn-primary" style="width:100%;justify-content:center;padding:11px;font-size:13px" onclick="consultarProtocolo()">Consultar</button>
       <div id="consulta-result" style="margin-top:1.25rem;display:none"></div>
     </div>
@@ -929,6 +929,28 @@ function v19CidadesFiltro(){
 window.v19CidadesFiltro=v19CidadesFiltro;
 // A RPC existente recebe um endereço de texto; manter o mesmo contrato evita
 // alterar funções e gatilhos homologados. O número é preservado no endereço.
+// V19 817: exibir o código reduzido, preservando o original em todos os relacionamentos.
+function v19ProtocoloCurto(c){
+  const existing=String(c?.protocolo_curto||'');
+  if(/^(CV|CP|AP)\d{2}-[A-F0-9]{12}$/.test(existing))return existing;
+  const uuid=String(c?._supaId||c?.id||'');
+  const consortium=String(c?.consorcio_id||'');
+  const data=new Date(c?.created_at||'');
+  if(!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(uuid)||
+    !Number.isFinite(data.getTime()))return String(c?.protocolo||'');
+  const prefix=consortium==='73cc692f-d184-488c-b289-b73f774a303d'?'CV':
+    consortium==='8fb9ffc2-9b36-43d2-8809-c6f26a943db3'?'CP':'AP';
+  return prefix+String(data.getUTCFullYear()%100).padStart(2,'0')+'-'+
+    uuid.replace(/-/g,'').slice(0,12).toUpperCase();
+}
+window.v19ProtocoloCurto=v19ProtocoloCurto;
+function v19ProtocoloLegado(valor){
+  const candidate=String(valor||'');
+  const found=(DB?.chamados||[]).find(c=>c.protocolo===candidate||
+    c._protocoloLegado===candidate);
+  return found?._protocoloLegado||candidate;
+}
+window.v19ProtocoloLegado=v19ProtocoloLegado;
 function v19NumeroEndereco(endereco){
   const m=String(endereco||'').match(/,\s*n[º°o.]?\s*([^,]{1,20})$/i);
   return m?m[1].trim():'';
@@ -1135,7 +1157,7 @@ async function sbBaixaEstoque(materialId, qtdUsada){
 // Registrar material usado no chamado
 async function sbSaveChamadoMaterial(protocolo, materialId, qtd, precoUnit){
   try{
-    const rows_ch = await sbSelect('chamados', 'protocolo=eq.'+encodeURIComponent(protocolo)+'&select=id');
+    const rows_ch = await sbSelect('chamados', 'protocolo=eq.'+encodeURIComponent(v19ProtocoloLegado(protocolo))+'&select=id');
     if(!rows_ch?.[0]?.id) return false;
     await sbFetch('chamado_materiais', 'POST', {
       chamado_id: rows_ch[0].id,
@@ -1178,7 +1200,7 @@ function montarLinhaChamado(c){
   const area=['Urbana','Rural'].includes(c.area)?c.area:'Urbana';
   const statusValidos=['Novo','Recebido','Em programação','Em execução','Aguardando material','Aguard. material','Aguardando Garantia LED','Em atraso','Concluído'];
   return {
-    protocolo:c.protocolo, cidade:c.cidade,
+    protocolo:c._protocoloLegado||c.protocolo, cidade:c.cidade,
     cidade_id:c.cidade_id||null, consorcio_id:c.consorcio_id||null,
     bairro:c.bairro||null, endereco:c.endereco||null, referencia:c.referencia||null,
     area, tipo:c.tipo||'', qtd:Math.max(1,parseInt(c.qtd,10)||1),
@@ -1259,7 +1281,7 @@ async function sbUpdateStatus(protocolo, status, completedAt){
   try{
     const upd = {status, updated_at: new Date().toISOString()};
     if(completedAt) upd.completed_at = completedAt;
-    await sbFetch('chamados?protocolo=eq.' + encodeURIComponent(protocolo), 'PATCH', upd);
+    await sbFetch('chamados?protocolo=eq.' + encodeURIComponent(v19ProtocoloLegado(protocolo)), 'PATCH', upd);
     console.log('[Supabase] ✅ status:', protocolo, '→', status);
     return true;
   }catch(e){ console.warn('[Supabase] atualizar status:', e.message); return false; }
@@ -1269,7 +1291,7 @@ async function sbSaveHistorico(protocolo, entries){
   if(!entries?.length) return false;
   try{
     // Buscar UUID do chamado pelo protocolo
-    const rows_ch = await sbFetch('chamados?protocolo=eq.' + encodeURIComponent(protocolo) + '&select=id');
+    const rows_ch = await sbFetch('chamados?protocolo=eq.' + encodeURIComponent(v19ProtocoloLegado(protocolo)) + '&select=id');
     if(!rows_ch?.[0]?.id) return false;
     const chamado_id = rows_ch[0].id;
     // Enviar apenas colunas que existem na tabela chamado_historico
@@ -1479,6 +1501,61 @@ function navChamados(statusFilter, label){
   vChamados(b,t,a);
 }
 
+// Navegação por UUID: funciona também para chamados antigos fora dos 500 recentes.
+window.v19AbrirChamadoReincidente=async function(id){
+  const uuid=String(id||'');
+  if(!/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(uuid)||
+     !SB_SESSION?.access_token)return;
+  let c=(DB.chamados||[]).find(ch=>ch._supaId===uuid);
+  if(c){abrirDrawer(c.id);return;}
+  const usuario=SB_SESSION.user.id;
+  try{
+    const rows=await sbFetch('chamados?id=eq.'+encodeURIComponent(uuid)+'&select=*&limit=1');
+    if(SB_SESSION?.user?.id!==usuario)throw new Error('A sessão foi alterada.');
+    if(!Array.isArray(rows)||rows.length!==1){
+      showToast('O chamado anterior não está disponível para este perfil.','aviso');return;
+    }
+    const raw=rows[0];
+    if(raw.arquivado_em){
+      // Arquivados: ficha apenas de leitura. Não inserir registro arquivado nos KPIs.
+      document.getElementById('v19-reincidencia-antiga-modal')?.remove();
+      const modal=document.createElement('div');modal.id='v19-reincidencia-antiga-modal';
+      modal.style.cssText='position:fixed;inset:0;background:#142a49aa;z-index:30000;'+
+        'display:flex;align-items:center;justify-content:center;padding:18px';
+      modal.setAttribute('role','dialog');modal.setAttribute('aria-modal','true');
+      const card=document.createElement('section');
+      card.style.cssText='background:#fff;padding:20px;border-radius:13px;max-width:660px;'+
+        'width:100%;max-height:85vh;overflow:auto;box-shadow:0 18px 35px #172a3b40';
+      const title=document.createElement('h3');
+      title.textContent='Chamado anterior arquivado — '+(raw.protocolo_curto||raw.protocolo);
+      card.appendChild(title);
+      for(const [label,value] of [
+        ['Status',raw.status],['Município',raw.cidade],
+        ['Endereço',(raw.endereco||'')+' · '+(raw.bairro||'')],
+        ['Problema',raw.tipo],
+        ['Abertura',raw.created_at?new Date(raw.created_at).toLocaleString('pt-BR'):'—'],
+        ['Conclusão',raw.completed_at?new Date(raw.completed_at).toLocaleString('pt-BR'):'—'],
+        ['Observações',raw.observacoes||'Não informadas']
+      ]){
+        const row=document.createElement('p');
+        row.style.cssText='font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6';
+        const b=document.createElement('strong');b.textContent=label+': ';
+        row.append(b,document.createTextNode(String(value||'—')));card.appendChild(row);
+      }
+      const close=document.createElement('button');close.className='btn btn-primary';
+      close.textContent='Fechar';close.addEventListener('click',()=>modal.remove());
+      card.appendChild(close);modal.appendChild(card);
+      modal.addEventListener('click',e=>{if(e.target===modal)modal.remove()});
+      document.body.appendChild(modal);return;
+    }
+    c=v19NormalizarChamado(raw);
+    c._originalPayload=montarLinhaChamado(c);
+    // Registro temporário apenas para o drawer. Próxima consulta restaura os 500 recentes.
+    DB.chamados.push(c);
+    abrirDrawer(c.id);
+  }catch(e){showToast('Não foi possível abrir o chamado anterior: '+String(e.message||e),'erro');}
+};
+
 // ═══ DASHBOARD ═══
 function vDashboard(b,t,a,semConsulta=false){
   t.textContent='Dashboard gerencial';
@@ -1574,6 +1651,42 @@ const slaCumprido=slaConcluidos.length ? Math.round(slaDentro*100/slaConcluidos.
     +'<div class="card"><div class="card-title">Tipos de problema</div>'+tabela(c=>c.tipo)+'</div>'
     +'<div class="card"><div class="card-title">Aberturas por mês</div>'+tabela(c=>dateKey(c.created_at))+'</div>'
     +'</div>';
+  // As reincidências são separadas dos chamados ainda em execução ou duplicados.
+  const reincPresentes=filtrados.map(ch=>v19ReincidenciasDoChamado(ch._supaId)[0]).filter(Boolean);
+  const somaDias=reincPresentes.reduce((s,r)=>s+Number(r.dias_apos_conclusao||0),0);
+  const mediaDias=reincPresentes.length?Math.round(somaDias/reincPresentes.length):0;
+  const enderecosDistintos=new Set(reincPresentes.map(r=>r.cidade_id+'|'+r.bairro+'|'+r.endereco)).size;
+  const linhasReinc=reincPresentes.sort((x,y)=>new Date(y.nova_abertura)-new Date(x.nova_abertura));
+  const link=(uuid,code)=>'<button type="button" style="cursor:pointer;border:none;background:none;'+
+    'color:#195d9a;text-decoration:underline;font-weight:750;font-size:11px" '+
+    'onclick="v19AbrirChamadoReincidente(\''+esc(uuid)+'\')">'+esc(code||'Ver chamado')+'</button>';
+  const tabelaReinc=linhasReinc.slice(0,20).map(x=>
+    '<tr style="background:#fffaf0;border-bottom:1px solid #f1e2c7">'+
+    '<td style="padding:10px;font-size:11px">'+esc(x.cidade)+'</td>'+
+    '<td style="padding:10px;font-size:11px">'+esc(x.endereco)+'</td>'+
+    '<td style="padding:10px">'+link(x.chamado_id,x.protocolo)+'</td>'+
+    '<td style="padding:10px">'+link(x.chamado_anterior_id,x.protocolo_anterior)+'</td>'+
+    '<td style="padding:10px;font-weight:700;color:#8a5a1b;white-space:nowrap">'+
+      esc(v19ReincidenciaTexto(x.dias_apos_conclusao))+'</td></tr>').join('');
+  b.insertAdjacentHTML('beforeend','<section class="card" style="margin-top:16px;border-top:3px solid #d6a04c">'+
+    '<div class="card-title">↻ Reincidências por endereço</div>'+
+    '<p style="font-size:12px;color:var(--gray-500)">Somente novas ocorrências no mesmo endereço, '+
+    'após um chamado anterior concluído. Intervalo desde a conclusão do reparo.</p>'+
+    (DB.reincidenciasErro?
+       '<p style="color:#a04426;font-size:12px">Não foi possível carregar o histórico de reincidências. '+
+       'Os demais dados do Dashboard permanecem disponíveis.</p>':
+      '<div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:14px">'+
+        '<div class="kpi2">Chamados reincidentes: <strong>'+reincPresentes.length+'</strong></div>'+
+        '<div class="kpi2">Endereços: <strong>'+enderecosDistintos+'</strong></div>'+
+        '<div class="kpi2">Intervalo médio: <strong>'+mediaDias+' dia(s)</strong></div></div>'+
+       (linhasReinc.length?'<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">'+
+       '<thead><tr><th>Cidade</th><th>Endereço</th><th>Novo chamado</th>'+
+       '<th>Chamado anterior</th><th>Após reparo</th></tr></thead><tbody>'+tabelaReinc+
+       '</tbody></table></div>'+
+       (linhasReinc.length>20?'<p style="font-size:11px;color:var(--gray-500)">'+
+       'Mostrando 20 reincidências recentes no período. Abra os chamados para consultar o histórico completo.</p>':'')
+       :'<p style="font-size:12px;color:var(--gray-500)">Nenhuma reincidência encontrada no período.</p>'))+
+    '</section>');
 }
 
 // ═══ SLA V19 — regra única baseada nos dados de SLA da linha do banco ═══
@@ -1620,20 +1733,13 @@ window.v19StatusSLA=v19StatusSLALinha;
 
 // ═══ CHAMADOS ═══
 // Resposta atrasada de consulta nao pode ressuscitar chamado recem arquivado.
-let v19ChamadosConsultaSeq=0;
-window.v19InvalidarConsultaChamados=()=>{ ++v19ChamadosConsultaSeq; };
-async function carregarChamadosDoBanco(todosParaRelatorio=false){
-  const consultaSeq=++v19ChamadosConsultaSeq;
-  try{
-    const sbChamados = todosParaRelatorio?await sbGetChamadosRelatorio():await sbGetChamados();
-    if(consultaSeq!==v19ChamadosConsultaSeq)return false;
-    // O banco é a ÚNICA fonte de verdade: se a resposta não for uma lista válida
-    // (erro/offline), NÃO mexe no que está na tela. Lista vazia é resultado válido
-    // e SUBSTITUI o estado — banco vazio ⇒ tela vazia (sem resquício local).
-    if(!Array.isArray(sbChamados)) return false;
-    // Defesa adicional: nunca mostrar excluidos nos indicadores, mapa ou relatorios.
-    const sbNormalized = sbChamados.filter(r=>r.arquivado_em==null).map(r=>({
-      id: r.protocolo, _supaId: r.id, protocolo: r.protocolo,
+function v19NormalizarChamado(r){return {
+
+      id: r.protocolo_curto||r.protocolo, _supaId: r.id,
+       protocolo: r.protocolo_curto||r.protocolo,
+       _protocoloLegado: r.protocolo,
+       protocolo_curto: r.protocolo_curto||null,
+       arquivado_em: r.arquivado_em||null,
       cidade_id: r.cidade_id, consorcio_id: r.consorcio_id, empresa_id: r.empresa_id,
       cidade: r.cidade||'', bairro: r.bairro||'', endereco: r.endereco||'',
       referencia: r.referencia||'', obs: r.observacoes||'', area: r.area||'Urbana', tipo: r.tipo||'',
@@ -1653,11 +1759,62 @@ async function carregarChamadosDoBanco(todosParaRelatorio=false){
       garantia_dt: r.garantia_dt||null, garantia_user: r.garantia_user||null,
       data: r.created_at ? new Date(r.created_at).toLocaleDateString('pt-BR') : '',
       hora: r.created_at ? new Date(r.created_at).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}) : '',
-    }));
+};}
+window.v19NormalizarChamado=v19NormalizarChamado;
+let v19ChamadosConsultaSeq=0;
+window.v19InvalidarConsultaChamados=()=>{ ++v19ChamadosConsultaSeq; };
+// O histórico só existe após uma conclusão anterior, e a view SECURITY INVOKER
+// respeita o RLS para consórcio, cidade, empresa e garantia. Dados não são gravados.
+async function v19BuscarReincidencias(){
+  const usuario=SB_SESSION?.user?.id;
+  if(!usuario)throw new Error('Sessão ausente.');
+  const rows=[],tamanho=500;
+  for(let offset=0;offset<20000;offset+=tamanho){
+    if(SB_SESSION?.user?.id!==usuario)throw new Error('Sessão alterada na consulta.');
+    const batch=await sbFetch('v19_reincidencias?select=*&order=nova_abertura.desc,conclusao_anterior.desc'+
+      '&limit='+tamanho+'&offset='+offset);
+    if(!Array.isArray(batch))throw new Error('Resposta de reincidências inválida.');
+    rows.push(...batch);
+    if(batch.length<tamanho)return rows;
+  }
+  throw new Error('Histórico de reincidências maior que o limite seguro da consulta.');
+}
+function v19ReincidenciasDoChamado(chamadoId){
+  return (Array.isArray(DB.reincidencias)?DB.reincidencias:[])
+    .filter(r=>r.chamado_id===chamadoId)
+    .sort((a,b)=>new Date(b.conclusao_anterior).getTime()-
+      new Date(a.conclusao_anterior).getTime());
+}
+window.v19ReincidenciasDoChamado=v19ReincidenciasDoChamado;
+function v19ReincidenciaTexto(dias){
+  const n=Math.max(0,Number(dias)||0);
+  return n===0?'menos de 1 dia':n+' dia'+(n===1?'':'s');
+}
+
+async function carregarChamadosDoBanco(todosParaRelatorio=false){
+  const consultaSeq=++v19ChamadosConsultaSeq;
+  try{
+    const sbChamados = todosParaRelatorio?await sbGetChamadosRelatorio():await sbGetChamados();
+    let reincidencias=null,reincidenciasErro=false;
+    if(!todosParaRelatorio){
+      try{reincidencias=await v19BuscarReincidencias();}
+      catch(e){reincidenciasErro=true;console.warn('[V19] Reincidências não disponíveis:',e.message);}
+    }
+    if(consultaSeq!==v19ChamadosConsultaSeq)return false;
+    // O banco é a ÚNICA fonte de verdade: se a resposta não for uma lista válida
+    // (erro/offline), NÃO mexe no que está na tela. Lista vazia é resultado válido
+    // e SUBSTITUI o estado — banco vazio ⇒ tela vazia (sem resquício local).
+    if(!Array.isArray(sbChamados)) return false;
+    // Defesa adicional: nunca mostrar excluidos nos indicadores, mapa ou relatorios.
+    const sbNormalized = sbChamados.filter(r=>r.arquivado_em==null).map(v19NormalizarChamado);
     // Fotografia do payload original: só os campos realmente alterados serão enviados no PATCH.
     sbNormalized.forEach(c=>{c._originalPayload=montarLinhaChamado(c);});
     // SUBSTITUI integralmente (sem mesclar registros locais não autorizados).
     DB.chamados = sbNormalized;
+    if(!todosParaRelatorio){
+      DB.reincidencias=Array.isArray(reincidencias)?reincidencias:[];
+      DB.reincidenciasErro=reincidenciasErro;
+    }
     atualizarBadgeChamados();
     console.log('[Supabase] ✅ lista carregada do banco:', DB.chamados.length, 'chamados');
     return true;
@@ -1805,6 +1962,7 @@ function vChamados(b,t,a){
     // Busca livre — protocolo, rua, cidade, bairro, solicitante
     if(fbusca) r=r.filter(c=>
       (c.protocolo||'').toLowerCase().includes(fbusca)||
+      (c._protocoloLegado||'').toLowerCase().includes(fbusca)||
       (c.endereco||'').toLowerCase().includes(fbusca)||
       (c.cidade||'').toLowerCase().includes(fbusca)||
       (c.bairro||'').toLowerCase().includes(fbusca)||
@@ -1830,11 +1988,12 @@ function vChamados(b,t,a){
       const sl=calcSLA(c);
       const slaHtml=`<div><span class="${sl.cls}">${sl.txt}</span><div class="sla-prog" style="margin-top:3px"><div class="sla-bar" style="width:${sl.pct}%;background:${sl.cls==='sla-late'?'var(--red)':sl.cls==='sla-warn'?'var(--amber)':'var(--green)'}"></div></div></div>`;
       const checked=SEL.has(c.id)?'checked':'';
-      return`<tr id="row-${c.id}" onclick="abrirDrawer('${c.id}')" style="${SEL.has(c.id)?'background:var(--brand-light);':''}">
+      const reinc=v19ReincidenciasDoChamado(c._supaId)[0];
+      return`<tr id="row-${c.id}" onclick="abrirDrawer('${c.id}')" style="${SEL.has(c.id)?'background:var(--brand-light);':reinc?'background:#fff9ec;':''}">
         <td onclick="event.stopPropagation()" style="width:36px;padding:11px 8px">
           <input type="checkbox" ${checked} style="width:15px;height:15px;accent-color:var(--brand);cursor:pointer" onchange="toggleSel('${c.id}',this.checked)">
         </td>
-        <td><span class="proto-link" title="${String(c.protocolo||'').replace(/&/g,'&amp;').replace(/\"/g,'&quot;').replace(/</g,'&lt;')}">${c.protocolo.length>24?c.protocolo.slice(0,8)+'…'+c.protocolo.slice(-11):c.protocolo}</span></td>
+        <td><span class="proto-link" title="${String(c.protocolo||'').replace(/&/g,'&amp;').replace(/\"/g,'&quot;').replace(/</g,'&lt;')}">${c.protocolo.length>24?c.protocolo.slice(0,8)+'…'+c.protocolo.slice(-11):c.protocolo}</span>${reinc?'<div style="font-size:10px;color:#986111;margin-top:4px;font-weight:700">↻ Reincidência · '+v19ReincidenciaTexto(reinc.dias_apos_conclusao)+'</div>':''}</td>
         <td>${c.cidade}</td>
         <td>${escaparCidadeHTML(c.bairro||'')}/${escaparCidadeHTML(c.endereco||'')}</td>
         <td>💡 ${c.tipo}</td>
@@ -2145,6 +2304,7 @@ function v19PassoPermitido(c,i){
 function abrirDrawer(id){
   CC=DB.chamados.find(c=>c.id===id);if(!CC)return;
   const c=CC;
+  const reincidenciasDoChamado=v19ReincidenciasDoChamado(c._supaId);
   window.v19AcoesChamadoArquivo?.(c);
   // Consulta da etapa 570: somente empresa vinculada. Consumo ainda bloqueado.
   const materialBtn=document.getElementById('dw-add-material-chamado');
@@ -2160,7 +2320,11 @@ function abrirDrawer(id){
     'var(--green)':'var(--amber)';
   const descricaoSLA=sl?.estado||'Não apurável';
   const sufixoSLA=sl?.pausado?'':' (estimativa)';
-  document.getElementById('dw-chips').innerHTML=`<span class="tag ${stm[c.status]||'tag-gray'}">${c.status}</span><span style="font-size:11px;color:${sc};font-weight:600">⏱ ${descricaoSLA}${sufixoSLA}</span><span style="font-size:11px;color:var(--gray-400)">📍 ${c.cidade}</span>`;
+  document.getElementById('dw-chips').innerHTML=`<span class="tag ${stm[c.status]||'tag-gray'}">${c.status}</span><span style="font-size:11px;color:${sc};font-weight:600">⏱ ${descricaoSLA}${sufixoSLA}</span><span style="font-size:11px;color:var(--gray-400)">📍 ${c.cidade}</span>`+
+    (reincidenciasDoChamado.length?
+      '<span style="background:#fff2d9;border:1px solid #e9c88b;color:#805414;'+
+      'padding:3px 8px;font-size:10px;border-radius:20px;font-weight:800">↻ Reincidência · '+
+      v19ReincidenciaTexto(reincidenciasDoChamado[0].dias_apos_conclusao)+'</span>':'');
   const emGarantia=v19GarantiaLED(c);
   const temGarantiaHistorica=String(c.garantia_tipo||'').trim().toUpperCase()==='LED';
   const stepLbls=['Recebido','Programado','Em execução','Aguard. mat.','Concluído'];
@@ -2243,6 +2407,39 @@ function abrirDrawer(id){
   resumoObsTexto.textContent=String(c.obs||'').trim()||'Nenhuma observação registrada.';
   resumoObs.append(resumoObsTitulo,resumoObsTexto);
   document.getElementById('dw-dados').appendChild(resumoObs);
+  if(reincidenciasDoChamado.length){
+    const bloco=document.createElement('section');
+    bloco.style.cssText='margin-top:13px;border:1px solid #ecd5aa;border-left:4px solid #d6a04c;'+
+      'border-radius:10px;background:#fffaf1;padding:13px';
+    const titulo=document.createElement('div');
+    titulo.textContent='↻ Histórico de reincidências neste endereço';
+    titulo.style.cssText='font-size:13px;font-weight:800;color:#704b1b;margin-bottom:5px';
+    const texto=document.createElement('p');
+    texto.style.cssText='font-size:11px;color:#795f37;margin:3px 0 10px';
+    texto.textContent='Chamados anteriores concluídos antes desta abertura. '+
+      'Intervalo contado desde a conclusão anterior.';
+    bloco.append(titulo,texto);
+    for(const anterior of reincidenciasDoChamado){
+      const linha=document.createElement('div');
+      linha.style.cssText='display:flex;align-items:center;flex-wrap:wrap;gap:7px;'+
+        'border-top:1px solid #f1dfbd;padding:9px 0;font-size:12px';
+      const informacao=document.createElement('span');
+      const conclusao=new Date(anterior.conclusao_anterior);
+      informacao.textContent='↻ '+v19ReincidenciaTexto(anterior.dias_apos_conclusao)+
+        ' após a conclusão de '+(Number.isFinite(conclusao.getTime())?
+          conclusao.toLocaleDateString('pt-BR'):'data não disponível')+
+        ' · '+(anterior.tipo_anterior||'Problema não informado')+
+        (anterior.anterior_arquivado?' · Arquivado':'');
+      informacao.style.flex='1';
+      const abrir=document.createElement('button');
+      abrir.type='button';abrir.className='btn btn-ghost';
+      abrir.style.cssText='font-size:11px;padding:5px 9px;font-weight:750';
+      abrir.textContent='Ver '+String(anterior.protocolo_anterior||'chamado anterior');
+      abrir.addEventListener('click',()=>void window.v19AbrirChamadoReincidente?.(anterior.chamado_anterior_id));
+      linha.append(informacao,abrir);bloco.appendChild(linha);
+    }
+    document.getElementById('dw-dados').appendChild(bloco);
+  }
   const autorAberturaEl=document.getElementById('dw-aberto-por');
   if(autorAberturaEl)autorAberturaEl.textContent=String(c.aberto_por_nome||'').trim()||'Não registrado';
   if(window.v19PrepararEdicaoChamado)window.v19PrepararEdicaoChamado(c);
@@ -2274,7 +2471,7 @@ async function renderMateriaisChamado(){
   let materiais = [];
   // Buscar do Supabase pelo chamado (fonte de verdade)
   try{
-    const rows_ch = await sbSelect('chamados', 'protocolo=eq.'+encodeURIComponent(CC.protocolo)+'&select=id');
+    const rows_ch = await sbSelect('chamados', 'protocolo=eq.'+encodeURIComponent(CC._protocoloLegado||CC.protocolo)+'&select=id');
     if(rows_ch?.[0]?.id){
       const mats = await sbSelect('chamado_materiais', 'chamado_id=eq.'+rows_ch[0].id);
       const catalogo = await sbSelect('materiais', '') || [];
@@ -2462,7 +2659,7 @@ async function confirmarMatChamado(){
   // A RPC exige o UUID do chamado no banco. Garante que o chamado está salvo.
   let chamadoUuid = CC._supaId;
   if(!chamadoUuid){
-    try{ const rows=await sbSelect('chamados','protocolo=eq.'+encodeURIComponent(CC.protocolo)+'&select=id'); chamadoUuid=rows&&rows[0]&&rows[0].id; }catch(e){}
+    try{ const rows=await sbSelect('chamados','protocolo=eq.'+encodeURIComponent(CC._protocoloLegado||CC.protocolo)+'&select=id'); chamadoUuid=rows&&rows[0]&&rows[0].id; }catch(e){}
   }
   if(!chamadoUuid){ const okSave=await sbSaveChamado(CC); if(okSave) chamadoUuid=CC._supaId; }
   if(!chamadoUuid){ showToast('❌ Não foi possível localizar o chamado no banco. Salve o chamado primeiro.','erro'); return; }
@@ -3237,9 +3434,9 @@ async function abrirHistoricoMovimentacao(){
   try{
     const movs = await sbSelect('chamado_materiais', 'order=created_at.desc&limit=200');
     const catalogo = await sbSelect('materiais', '') || [];
-    const chamados = await sbSelect('chamados', 'select=id,protocolo') || [];
+    const chamados = await sbSelect('chamados', 'select=id,protocolo,protocolo_curto') || [];
     const catMap = {}; catalogo.forEach(m=>catMap[m.id]=m.nome);
-    const chMap = {}; chamados.forEach(c=>chMap[c.id]=c.protocolo);
+    const chMap = {}; chamados.forEach(c=>chMap[c.id]=c.protocolo_curto||c.protocolo);
     const cont = document.getElementById('hist-mov-lista');
     if(!movs || !movs.length){
       cont.innerHTML = '<div style="text-align:center;color:#9ca3af;padding:20px">Nenhuma movimentação registrada ainda.</div>';
@@ -5592,7 +5789,7 @@ async function salvarChamadoInterno(){
     // e exiba "SLA não apurável" até o F5.
     const sincronizado=await carregarChamadosDoBanco();
     showView('chamados');
-    showToast('✅ Chamado '+result.protocolo+' registrado no banco; '+prazo+'.','ok');
+    showToast('✅ Chamado '+v19ProtocoloCurto({id:result.id,consorcio_id:result.consorcio_id,created_at:result.created_at,protocolo:result.protocolo})+' registrado no banco; '+prazo+'.','ok');
     if(!sincronizado)
       showToast('⚠ O chamado foi gravado, mas a listagem não pôde ser sincronizada. Atualize a tela para conferir.','aviso');
   }catch(e){
@@ -5899,8 +6096,8 @@ async function consultarProtocolo(){
   if(!uuidRx.test(consorcioId)){
     aviso('Acesse a consulta pelo link oficial do seu consórcio.',true);return;
   }
-  if(!/^V19P-[A-F0-9]{32}$/.test(input)){
-    aviso('Digite o protocolo completo iniciado por V19P-.',true);return;
+  if(!/^(?:V19P-[A-F0-9]{32}|(?:CV|CP)[0-9]{2}-[A-F0-9]{12})$/.test(input)){
+    aviso('Informe o protocolo reduzido CV/CP ou o protocolo antigo completo.',true);return;
   }
   const botao=document.getElementById('consulta-botao');
   if(botao?.disabled)return;
@@ -6026,13 +6223,13 @@ window.addEventListener('DOMContentLoaded', ()=>{
   </div>
 </div>
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer onload="v19InitTurnstile()" onerror="console.warn('[Portal] Turnstile não carregou')"></script>
-<script src="./v19.js" defer></script>
+<script src="./v19.js?v=817-protocolo-reincidencia" defer></script>
 <script src="./v19-fotos.js?v=663-historico-unico" defer></script>
 <script src="./v19-relatorios.js?v=815-reclamante" defer></script>
-<script src="./v19-config.js?v=813-sla-ate2-acesas" defer></script>
+<script src="./v19-config.js?v=817-protocolo-reincidencia" defer></script>
 <script src="./v19-tipos.js" defer></script>
-<script src="./v19-assumir.js" defer></script>
-<script src="./v19-designacao.js" defer></script>
+<script src="./v19-assumir.js?v=817-protocolo-reincidencia" defer></script>
+<script src="./v19-designacao.js?v=817-protocolo-reincidencia" defer></script>
 <!-- V19 etapa 70: interface integrada de usuarios, previa SEM GRAVACOES -->
 <script src="./v19-usuarios-etapa70.js?v=804" defer></script>
 <!-- Etapa 518: callback de convite/recuperação. Nenhuma escrita em public.usuarios. -->
@@ -6044,19 +6241,19 @@ window.addEventListener('DOMContentLoaded', ()=>{
 <!-- Estoque de garantia independente: tabelas proprias e RPC exclusiva. -->
 <script src="./v19-estoque-garantia.js?v=812-acesso" defer></script>
 <!-- Garantia: previsão e baixa em chamado; relatório exclusivo por protocolo. -->
-<script src="./v19-garantia-chamados.js?v=812-acesso" defer></script>
+<script src="./v19-garantia-chamados.js?v=817-protocolo-reincidencia" defer></script>
 <script src="./v19-portal-identidade.js?v=793" defer></script>
 <!-- Etapa 561: cadastro de material EXCLUSIVO pela propria empresa. -->
 <script src="./v19-estoque-cadastro.js" defer></script>
 <!-- Etapa 576: baixa transacional pela empresa responsavel, via RPC V19. -->
-<script src="./v19-chamado-estoque.js?v=808-recebido" defer></script>
+<script src="./v19-chamado-estoque.js?v=817-protocolo-reincidencia" defer></script>
 <!-- Etapa 583: editar e estornar consumos reais via RPCs da empresa de origem. -->
 <script src="./v19-chamado-ajustes.js?v=808-recebido" defer></script>
 <!-- Etapa 641: edição auditada de dados operacionais via RPC, sem PATCH direto. -->
-<script src="./v19-chamado-edicao.js?v=663-historico-unico" defer></script>
+<script src="./v19-chamado-edicao.js?v=817-protocolo-reincidencia" defer></script>
 <!-- Etapa 647: ficha de impressão A4, sem JSON bruto. -->
 <script src="./v19-chamado-impressao.js?v=804" defer></script>
-<script src="./v19-operacoes-novas.js?v=807" defer></script>
+<script src="./v19-operacoes-novas.js?v=817-protocolo-reincidencia" defer></script>
 <script src="./v19-login-legal.js?v=801" defer></script>
 <script src="./v19-ronda-publico.js?v=802" defer></script>
 <!-- Mobile navigation only: no data, auth or API modifications. -->

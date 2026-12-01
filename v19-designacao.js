@@ -46,7 +46,7 @@
         throw new Error('O servidor nao confirmou a designacao.');
       }
       fechar();
-      showToast('Empresa designada para o chamado ' + resultado.protocolo + '.', 'ok');
+      showToast('Empresa designada para o chamado ' + chamado.protocolo + '.', 'ok');
       const atualizado = await carregarChamadosDoBanco();
       if (!atualizado) {
         mostrarErro('Designacao confirmada, mas a listagem nao atualizou. Recarregue a pagina.');

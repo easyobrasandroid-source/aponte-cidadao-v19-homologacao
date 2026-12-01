@@ -99,7 +99,7 @@
   };
   window.sbSaveChamadoMaterial = async function (protocolo, materialId, quantidade) {
     const rows = await sbSelect('chamados',
-      'select=id&protocolo=eq.' + escPath(protocolo) + '&limit=1');
+      'select=id&protocolo=eq.' + escPath(window.v19ProtocoloLegado?.(protocolo)||protocolo) + '&limit=1');
     if (!Array.isArray(rows) || !rows[0]?.id) return false;
     const r = rpcResult(await sbFetch('rpc/consumir_material_chamado','POST',{
       p_chamado_id:rows[0].id,p_material_id:materialId,p_quantidade:Number(quantidade)}));
