@@ -713,7 +713,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
     let numeroPublico: string | null = null;
     try {
       const numeroResp = await fetch(
-        supabaseUrl.replace(/\\/+$/, "") + "/rest/v1/chamados?select=protocolo_numerico&id=eq." +
+        supabaseUrl.replace(/\/+$/, "") + "/rest/v1/chamados?select=protocolo_numerico&id=eq." +
         encodeURIComponent(String(created.data.id)) +
         "&consorcio_id=eq." + encodeURIComponent(payload.p_consorcio_id) + "&limit=1", {
           headers: {apikey: serviceRoleKey, authorization: "Bearer " + serviceRoleKey},
