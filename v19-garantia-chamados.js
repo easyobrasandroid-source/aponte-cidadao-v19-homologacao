@@ -235,7 +235,7 @@ window.v19GarantiaInserirRelatorio=async function(root,consorcioId){
   const body=el('tbody',table);
   const dateFmt=x=>x?new Date(x).toLocaleString('pt-BR'):'—';
   const datarow=x=>[
-    dateFmt(x.data_baixa),x.protocolo,x.municipio,
+    dateFmt(x.data_baixa),(DB?.chamados||[]).find(ch=>ch._supaId===x.chamado_id)?.protocolo||x.protocolo,x.municipio,
     [x.endereco,x.bairro].filter(Boolean).join(' / '),
     x.equipe,x.material,x.quantidade,x.responsavel,x.garantia_obs||'—',x.status_chamado,dateFmt(x.data_conclusao)
   ];
