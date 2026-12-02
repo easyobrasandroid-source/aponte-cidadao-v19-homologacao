@@ -798,7 +798,9 @@ async function sbRefreshSession(){
 }
 const V19_WRITABLE_RPCS = new Set([
  'v19_assumir_chamado','v19_atualizar_status_chamado',
- 'v19_concluir_garantia','v19_encaminhar_garantia_led','v19_gerenciar_garantia_master','v19_listar_disponiveis', 
+ 'v19_concluir_garantia','v19_encaminhar_garantia_led','v19_gerenciar_garantia_master',
+ // Etapa 826: retorno auditado de Garantia LED sem materiais, via RPC autenticada.
+ 'v19_retornar_garantia_sem_materiais','v19_listar_disponiveis', 
 'v19_designar_empresa_chamado',
   'v19_salvar_sla_padrao',
   // Etapa 809/810: controles de SLA exclusivos de Master e gestor do proprio consorcio.
