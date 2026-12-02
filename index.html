@@ -3232,7 +3232,7 @@ async function tentarGeocodar(campos,cbId){
     }
     return coords;
   } else {
-    if(el){el.style.color='var(--amber)';el.innerHTML='⚠️ Endereço não localizado automaticamente. Usando GPS ou localização da cidade.';}
+    if(el){el.style.color='var(--amber)';el.innerHTML='⚠️ Não foi possível confirmar a localização. Você pode escolher um ponto no minimapa ou registrar sem coordenadas.';}
     return null;
   }
 }
