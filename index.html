@@ -583,7 +583,7 @@ tbody tr:last-child td{border-bottom:none;}
           <span style="font-size:12px;color:var(--green);font-weight:500">Atendimento finalizado? <strong>Registrar conclusão segura</strong></span>
           <div style="display:flex;gap:7px;flex-shrink:0">
             <button class="btn" style="background:#FFF8DC;color:#B8860B;border:1.5px solid #DAA520;font-size:12px;font-weight:700;padding:6px 13px;display:inline-flex;align-items:center;gap:5px" id="dw-acao-garantia" onclick="abrirModalGarantia()" title="Módulo LED com defeito coberto por garantia">⚡ Garantia LED</button>
-            <button class="btn" id="dw-acao-retomar-garantia" onclick="retomarGarantiaMaster()" style="display:none;background:#e0f2fe;color:#075985;padding:7px 12px;border:1px solid #7dd3fc;font-size:12px;font-weight:700">↩ Retomar execução</button>
+            <button class="btn" id="dw-acao-retomar-garantia" onclick="retomarGarantiaSeguro()" style="display:none;background:#e0f2fe;color:#075985;padding:7px 12px;border:1px solid #7dd3fc;font-size:12px;font-weight:700">↩ Corrigir status</button>
             <button class="btn btn-concluir" id="dw-acao-concluir" onclick="abrirModalConcluir()">✅ Concluir</button>
           </div>
         </div>
@@ -2063,15 +2063,16 @@ function vChamados(b,t,a){
       showToast('Conclusão e Garantia LED exigem o fluxo individual de cada chamado. Nenhum status foi alterado.','aviso');
       return;
     }
-    const alvo=alvoSolicitado==='Em programação'||alvoSolicitado==='Em execução'?
+    const alvo=['Recebido','Em programação','Em execução'].includes(alvoSolicitado)?
       alvoSolicitado:null;
     if(!alvo){
-      showToast('Selecione Em programação ou Em execução. Nenhum status foi alterado.','erro');
+      showToast('Selecione Recebido, Em programação ou Em execução. Nenhum status foi alterado.','erro');
       return;
     }
-    const passo=alvo==='Em programação'?1:2;
+    const passo=alvo==='Recebido'?0:alvo==='Em programação'?1:2;
     const candidatos=ids.map(id=>DB.chamados.find(c=>c.id===id));
-    const elegiveis=candidatos.filter(c=>c&&c._supaId&&v19PassoPermitido(c,passo));
+    const elegiveis=candidatos.filter(c=>c&&c._supaId&&
+      (v19PassoPermitido(c,passo)||v19PodeRetomarGarantia(c)));
     const ignorados=ids.length-elegiveis.length;
     if(!elegiveis.length){
       showToast('Nenhum dos '+ids.length+' chamados selecionados permite retornar para '+alvo+
@@ -2090,8 +2091,11 @@ function vChamados(b,t,a){
     try{
       for(const c of elegiveis){
         try{
-          const r=await sbFetch('rpc/v19_atualizar_status_chamado','POST',{
-            p_chamado_id:c._supaId,p_novo_status:alvo
+          const ehGarantia=v19PodeRetomarGarantia(c);
+          const r=await sbFetch('rpc/'+(ehGarantia?
+            'v19_retornar_garantia_sem_materiais':'v19_atualizar_status_chamado'),'POST',{
+            p_chamado_id:c._supaId,p_novo_status:alvo,
+            ...(ehGarantia?{p_atualizado_em:c.updated_at,p_status_esperado:c.status}:{})
           });
           if(r?.ok!==true||r.status!==alvo)
             throw new Error('Resposta da RPC não confirmou a alteração.');
@@ -2154,9 +2158,10 @@ function vChamados(b,t,a){
     <span id="bulk-count" style="font-size:12px;font-weight:700;color:var(--brand)">0 selecionados</span>
     <div style="width:1px;height:16px;background:#B3CDEE;flex-shrink:0"></div>
     <span style="font-size:11px;color:var(--brand);font-weight:500">Alterar para:</span>
+    <button class="btn" style="font-size:11px;padding:5px 11px;background:#dbeafe;color:#1e40af;border:1px solid #93c5fd;font-weight:600" onclick="alterarStatusLote('Recebido')">↩ Recebido</button>
     <button class="btn" style="font-size:11px;padding:5px 11px;background:#FEF3C7;color:#92400E;border:1px solid #FDE68A;font-weight:600" onclick="alterarStatusLote('Em programação')">📋 Em programação</button>
     <button class="btn" style="font-size:11px;padding:5px 11px;background:#D1FAE5;color:#065F46;border:1px solid #6EE7B7;font-weight:600" onclick="alterarStatusLote('Em execução')">⚡ Em execução</button>
-    <button class="btn" style="font-size:11px;padding:5px 11px;background:#FFF8DC;color:#B8860B;border:1.5px solid #DAA520;font-weight:600" onclick="alterarStatusLote('Aguardando Garantia LED')">⚡ Aguardando Garantia</button>
+    <button class="btn" style="font-size:11px;padding:5px 11px;background:#FFF8DC;color:#B8860B;border:1.5px solid #DAA520;font-weight:600" onclick="alterarStatusLote('Aguardando Garantia LED')">⚡ Garantia LED (individual)</button>
     <button class="btn btn-concluir" style="font-size:11px;padding:5px 12px" onclick="alterarStatusLote('Concluído')">✅ Concluído</button>
     <button class="btn btn-ghost" style="font-size:11px;margin-left:auto" onclick="cancelarSel()">✕ Cancelar seleção</button>
   </div>
@@ -2294,8 +2299,9 @@ function v19PodeConcluir(c){
 }
 // Etapa 652: o Master pode tirar o chamado da garantia sem UPDATE direto.
 function v19PodeRetomarGarantia(c){
-  return CU?.perfil==='master'&&v19GarantiaLED(c)&&!c.completed_at&&
-    !!c._supaId&&!!SB_SESSION?.access_token;
+  return v19GarantiaLED(c)&&!c.completed_at&&!c.arquivado_em&&
+    !!c._supaId&&!!c.updated_at&&!!SB_SESSION?.access_token&&
+    podeMudarStatus(c)&&['master','consorcio','empresa'].includes(CU?.perfil);
 }
 // Etapa 649: encaminhamento via RPC (sem gravacao direta ou simulada).
 function v19PodeEncaminharGarantia(c){
@@ -2312,10 +2318,18 @@ function v19PodeEncaminharGarantia(c){
 }
 function v19PassoPermitido(c,i){
   if(i===4)return v19PodeConcluir(c);
+  if(i===3)return v19PodeEncaminharGarantia(c);
+  if(i===0){
+    if(!c||!c._supaId||!podeMudarStatus(c)||c.completed_at||
+       c.garantia_tipo||c.arquivado_em||c.status==='Concluído'||
+       c.status==='Aguardando Garantia LED')return false;
+    return ['Em programação','Em execução','Aguard. material',
+      'Aguardando material','Em atraso'].includes(c.status);
+  }
   if(!c||!podeMudarStatus(c)||c.completed_at||c.garantia_tipo||
       c.status==='Concluído'||c.status==='Aguardando Garantia LED')return false;
-  const matriz={'Novo':[1],'Recebido':[1,2,3],'Em programação':[2,3],
-    'Em execução':[1,3],'Aguard. material':[1,2],
+  const matriz={'Novo':[1],'Recebido':[1,2],'Em programação':[2],
+    'Em execução':[1],'Aguard. material':[1,2],
     'Aguardando material':[1,2],'Em atraso':[1,2]};
   return (matriz[c.status]||[]).includes(i);
 }
@@ -2346,8 +2360,8 @@ function abrirDrawer(id){
       v19ReincidenciaTexto(reincidenciasDoChamado[0].dias_apos_conclusao)+'</span>':'');
   const emGarantia=v19GarantiaLED(c);
   const temGarantiaHistorica=String(c.garantia_tipo||'').trim().toUpperCase()==='LED';
-  const stepLbls=['Recebido','Programado','Em execução','Aguard. mat.','Concluído'];
-  const stepIcos=['✓','✓','⚡','📦','✅'];
+  const stepLbls=['Recebido','Programado','Em execução','Garantia LED','Concluído'];
+  const stepIcos=['✓','✓','⚡','🔧','✅'];
   // Aguardando MATERIAL não é Aguardando GARANTIA. A trilha da garantia
   // substitui o quarto marco visual; o Histórico é a verdade dos eventos reais.
   if(emGarantia||(c.status==='Concluído'&&temGarantiaHistorica)){
@@ -2359,9 +2373,9 @@ function abrirDrawer(id){
   const ci=s2i[c.status]??-1;
   const podeMudar=podeMudarStatus(c);
   document.getElementById('dw-steps').innerHTML=stepLbls.map((s,i)=>`
-    <div class="ss-item" ${v19PassoPermitido(c,i)?`onclick="alterarStatus('${id}',${i})"`:i===0?'title="Status automático do sistema"':'title="Etapa ilustrativa: os eventos efetivos constam do Histórico"'} style="${i===0?'cursor:default;opacity:.85':v19PassoPermitido(c,i)?'cursor:pointer':'cursor:not-allowed;opacity:.6'}">
+    <div class="ss-item" ${v19PassoPermitido(c,i)?`onclick="${i===3?`v19AbrirGarantiaPeloPasso('${id}')`:`alterarStatus('${id}',${i})`}"`:i===0?'title="Retorno para Recebido indisponível neste chamado"':'title="Etapa ilustrativa: os eventos efetivos constam do Histórico"'} style="${v19PassoPermitido(c,i)?'cursor:pointer':'cursor:not-allowed;opacity:.6'}">
       <div class="ss-circle ${i<ci?'done':i===ci?'active':'idle'}">${i<ci?'✓':stepIcos[i]}</div>
-      <div class="ss-label ${i<ci?'done':i===ci?'active':''}">${s}${i===0?'<br><span style="font-size:8px;color:var(--gray-400)">(automático)</span>':''}</div>
+      <div class="ss-label ${i<ci?'done':i===ci?'active':''}">${s}${i===0?'<br><span style="font-size:8px;color:var(--gray-400)">(retorno)</span>':''}</div>
     </div>${i<4?`<div class="ss-line ${i<ci?'done':''}"></div>`:''}`).join('');
   document.getElementById('dw-step-note').textContent=`${c.status} — ${c.empresa||'Sem empresa'} · ${c.cidade}` +
     (emGarantia?' · Status de garantia: use a ação de conclusão ou a retomada autorizada. A linha de progresso é ilustrativa; confira os eventos reais no Histórico.':
@@ -2758,9 +2772,9 @@ const s2c=['#1251A3','#B45309','#0D7A55','#6D28D9','#10B981'];
 let v19StatusBusy=false;
 async function alterarStatus(id,step){
   const c=DB.chamados.find(x=>x.id===id);
-  if(!c||step===0)return;
+  if(!c)return;
   if(step===4){ CC=c; abrirModalConcluir(); return; }
-  if(![1,2,3].includes(step))return;
+  if(![0,1,2].includes(step)||!v19PassoPermitido(c,step))return;
   if(!podeMudarStatus(c)||c.status==='Concluído'||c.status==='Aguardando Garantia LED'||c.completed_at||c.garantia_tipo){
     showToast('🔒 O perfil ou estado do chamado não permite alterar esse status comum.','erro');
     return;
@@ -2904,41 +2918,48 @@ async function confirmarGarantia(){
 }
 
 
-async function retomarGarantiaMaster(){
+function v19AbrirGarantiaPeloPasso(id){
+  const c=DB.chamados.find(x=>x.id===id);
+  if(!c||!v19PodeEncaminharGarantia(c))return;
+  CC=c;
+  abrirModalGarantia();
+}
+async function retomarGarantiaSeguro(){
   const c=CC;
   if(!v19PodeRetomarGarantia(c)||v19StatusBusy)return;
-  if(!c.updated_at){
-    showToast('Versão do chamado ausente; reabra o chamado.','erro');return;
-  }
-  if(!window.confirm('Retomar execução do protocolo '+c.protocolo+
-    '? O período de pausa será preservado no histórico e descontado do SLA.'))return;
+  const code=window.prompt(
+    'Retornar chamado em Garantia LED para: 1 = Recebido; 2 = Em programação; 3 = Em execução.\n' +
+    'Só será permitido sem materiais planejados ou consumidos na Garantia LED.');
+  if(code===null)return;
+  const status=({'1':'Recebido','2':'Em programação','3':'Em execução'})[code.trim()];
+  if(!status){showToast('Escolha 1, 2 ou 3. Nenhuma alteração foi feita.','aviso');return;}
+  if(!window.confirm('Retornar o protocolo '+c.protocolo+' para '+status+
+    '? O banco verificará materiais de garantia e contabilizará a pausa do SLA.'))return;
   v19StatusBusy=true;
   const btn=document.getElementById('dw-acao-retomar-garantia');
-  if(btn){btn.disabled=true;btn.textContent='Retomando...';}
+  if(btn){btn.disabled=true;btn.textContent='Conferindo garantia...';}
   try{
-    const resposta=await sbFetch('rpc/v19_gerenciar_garantia_master','POST',{
-      p_chamado_id:c._supaId,p_acao:'retomar',
-      p_status_esperado:c.status,p_atualizado_em:c.updated_at
+    const resp=await sbFetch('rpc/v19_retornar_garantia_sem_materiais','POST',{
+      p_chamado_id:c._supaId,p_novo_status:status,
+      p_atualizado_em:c.updated_at,p_status_esperado:c.status
     });
-    if(resposta?.ok!==true||resposta.id!==c._supaId||
-       resposta.status!=='Em execução'||resposta.sla_pausado!==false)
-      throw new Error('Banco não confirmou a retomada.');
-    const carregado=await carregarChamadosDoBanco();
-    if(carregado){
+    if(resp?.ok!==true||resp.id!==c._supaId||resp.status!==status||resp.sla_pausado!==false)
+      throw new Error('Banco não confirmou o retorno da garantia.');
+    const atualizado=await carregarChamadosDoBanco();
+    if(atualizado){
       refreshChamadosView();
       if(DB.chamados.some(x=>x.id===c.id))abrirDrawer(c.id);else closeDrawer();
-      showToast('✅ Execução retomada; pausa descontada do SLA.','ok');
+      showToast('✅ Status retornado para '+status+'; histórico e SLA preservados.','ok');
     }else{
       closeDrawer();
-      showToast('✅ Banco confirmou a retomada. Pressione F5 para consultar.','aviso');
+      showToast('✅ Banco confirmou retorno. Atualize a página para visualizar.','aviso');
     }
   }catch(e){
-    console.error('[V19] Retomar garantia:',e);
-    showToast('❌ Retomada não confirmada: '+e.message+
-      '. Atualize a página antes de repetir.','erro');
+    showToast('❌ Retorno não autorizado: '+e.message,'erro');
+    console.warn('[V19] Retorno seguro garantia:',e);
   }finally{
     v19StatusBusy=false;
-    if(btn){btn.disabled=false;btn.textContent='↩ Retomar execução';}
+    if(btn){btn.disabled=false;btn.textContent='↩ Corrigir status';}
   }
 }
 
