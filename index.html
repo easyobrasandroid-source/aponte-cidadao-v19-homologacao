@@ -5444,6 +5444,14 @@ async function vNovoChamado(){
       <div class="form-sec-title"><span class="form-sec-num">1</span>Localização do problema</div>
       <div class="gps-btn" onclick="captureGPS('geocode-status-int')"><span>📍</span>Usar minha localização atual (GPS)</div>
       <div id="geocode-status-int" class="geocode-status"></div>
+      <div id="v19-aviso-localizacao-int" role="status" aria-live="polite" style="display:none;margin:10px 0 14px;padding:12px;border:1px solid #f2cb8e;background:#fff9ed;border-radius:9px;color:#704309">
+        <div style="font-size:12px;font-weight:800;margin-bottom:5px">⚠️ Localização não confirmada</div>
+        <div style="font-size:12px;line-height:1.5">O endereço será registrado normalmente, mas este chamado não aparecerá no mapa até que um ponto seja confirmado.</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">
+          <button type="button" class="btn btn-ghost" style="font-size:11px;border:1px solid #d6a24b" onclick="v19AbrirMinimapManualInterno()">📍 Confirmar no minimapa</button>
+          <button type="button" class="btn btn-save" style="font-size:11px" onclick="salvarChamadoInterno(true)">✅ Registrar mesmo assim</button>
+        </div>
+      </div>
       <div class="frow frow2" style="margin-bottom:10px">
         <div class="field"><label>Cidade</label><select id="int-cidade" onchange="v19AtualizarEmpresasAbertura();_v19LimparSugestoes('int');window.v19CarregarTiposInternos?.()" ${CU.perfil==='prefeitura'?'disabled':''}>${cityOptions}</select></div>
         <div class="field"><label>Bairro</label><input type="text" id="int-bairro" placeholder="Nome do bairro"></div>
@@ -5652,9 +5660,11 @@ let _minimapMarker = null;
 let _confirmadoLat = null;
 let _confirmadoLng = null;
 let _minimapInitId = 0;
-function mostrarMinimap(lat,lng,label,prefix){
+function mostrarMinimap(lat,lng,label,prefix,modoManual=false){
   console.log('[Mapa] abrindo modal lat:'+lat+' lng:'+lng+' prefix:'+prefix);
-  _confirmadoLat=lat;_confirmadoLng=lng;
+  // No modo manual, a referência no mapa NÃO é a localização do poste.
+  _confirmadoLat=modoManual?null:lat;
+  _confirmadoLng=modoManual?null:lng;
   window._mapPrefix=prefix;
   // Atualizar label do modal
   const lbl=document.getElementById('map-modal-label');
@@ -5680,18 +5690,31 @@ function mostrarMinimap(lat,lng,label,prefix){
     }
     try {
     console.log('[Mapa] container: '+mapDiv.offsetWidth+'x'+mapDiv.offsetHeight);
-    _minimapInstance=L.map(mapDiv,{zoomControl:true,scrollWheelZoom:true}).setView([lat,lng],17);
+    const cidadeId=document.getElementById('int-cidade')?.value||'';
+    const ref=modoManual?(DB.chamados||[]).find(c=>c.cidade_id===cidadeId&&
+      Number.isFinite(c.lat)&&Number.isFinite(c.lng)&&
+      Math.abs(c.lat)<=90&&Math.abs(c.lng)<=180&&c.lat!==0&&c.lng!==0):null;
+    const centro=modoManual?(ref?[ref.lat,ref.lng]:[-20.45,-41.95]):[lat,lng];
+    const zoom=modoManual?(ref?12:9):17;
+    _minimapInstance=L.map(mapDiv,{zoomControl:true,scrollWheelZoom:true}).setView(centro,zoom);
     L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{
       attribution:'© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>',maxZoom:19
     }).addTo(_minimapInstance);
-    _minimapMarker=L.marker([lat,lng],{draggable:true}).addTo(_minimapInstance);
-    _minimapMarker.bindPopup('<b>📍 Poste</b><br><small>Arraste para ajustar</small>').openPopup();
-    _minimapMarker.on('dragend',()=>{
-      const p=_minimapMarker.getLatLng();
+    const registrarPonto=p=>{
       _confirmadoLat=p.lat;_confirmadoLng=p.lng;
       const lbl=document.getElementById('map-modal-label');
-      if(lbl) lbl.textContent='✅ Posição ajustada — clique em Confirmar';
-    });
+      if(lbl) lbl.textContent='✅ Ponto selecionado — confira e clique em Confirmar';
+    };
+    const adicionarMarcador=p=>{
+      if(!_minimapMarker){
+        _minimapMarker=L.marker([p.lat,p.lng],{draggable:true}).addTo(_minimapInstance);
+        _minimapMarker.bindPopup('<b>📍 Poste</b><br><small>Arraste para ajustar</small>').openPopup();
+        _minimapMarker.on('dragend',()=>registrarPonto(_minimapMarker.getLatLng()));
+      }else _minimapMarker.setLatLng(p);
+      registrarPonto(p);
+    };
+    if(modoManual) _minimapInstance.on('click',ev=>adicionarMarcador(ev.latlng));
+    else adicionarMarcador({lat,lng});
     // invalidateSize extra para garantir renderização completa
     setTimeout(()=>{if(initId===_minimapInitId&&_minimapInstance){_minimapInstance.invalidateSize();console.log('[Mapa] ✅ ok');}},300);
     } catch(e) {
@@ -5709,18 +5732,38 @@ function fecharMapaModal(){
   _minimapInstance=null;_minimapMarker=null;
 }
 function confirmarPontoMinimap(){
+  if(!Number.isFinite(_confirmadoLat)||!Number.isFinite(_confirmadoLng)){
+    showToast('Clique no local do poste no mapa antes de confirmar.','aviso');
+    return;
+  }
   if(Number.isFinite(_confirmadoLat)&&Number.isFinite(_confirmadoLng)){
     window._gpsLat=_confirmadoLat;
     window._gpsLng=_confirmadoLng;
     window._locSrc='minimap_confirmed';
+    const aviso=document.getElementById('v19-aviso-localizacao-int');
+    if(aviso) aviso.style.display='none';
+    v19AvisoLocalizacaoChave=null;
     fecharMapaModal();
     showToast('✅ Ponto confirmado: '+_confirmadoLat.toFixed(5)+', '+_confirmadoLng.toFixed(5),'ok');
     console.log('[Mapa] ponto confirmado:',_confirmadoLat,_confirmadoLng);
   }
 }
 
+// A ausência de coordenadas nunca bloqueia o registro quando o usuário
+// decide continuar. O servidor mantém todas as validações existentes.
+let v19AvisoLocalizacaoChave=null;
+function v19AbrirMinimapManualInterno(){
+  if(!document.getElementById('int-cidade'))return;
+  if(typeof L==='undefined'){
+    showToast('Mapa indisponível agora. Você pode registrar sem localização.','aviso');
+    return;
+  }
+  mostrarMinimap(null,null,
+    'Mapa de referência: navegue até o local do poste e CLIQUE para marcar o ponto.',
+    'int',true);
+}
 let v19AberturaInternaOcupada=false;
-async function salvarChamadoInterno(){
+async function salvarChamadoInterno(continuarSemMapa=false){
   if(v19AberturaInternaOcupada)return;
   if(!CU||!['master','consorcio','prefeitura','empresa'].includes(CU.perfil)){
     showToast('Seu perfil não pode abrir chamados internos.','erro');return;
@@ -5739,6 +5782,9 @@ async function salvarChamadoInterno(){
     showToast('Informe um número válido (ex.: 123, 12A ou S/N) e a rua correspondente.','erro');return;
   }
   const enderecoCompleto=v19EnderecoCompleto(endereco,numero);
+  const chaveLocalizacao=[cityId,bairro,endereco,numero].join('|');
+  if(continuarSemMapa&&v19AvisoLocalizacaoChave!==chaveLocalizacao)
+    continuarSemMapa=false;
   const area=document.getElementById('int-area')?.value||'Urbana';
   const quantidade=document.getElementById('int-qtd')?.value;
   const qtd=quantidade==='Mais de 5'?6:Number(quantidade);
@@ -5772,7 +5818,7 @@ async function salvarChamadoInterno(){
     lat=window._gpsLat;lng=window._gpsLng;loc_src='gps_mobile';
   }
   // Sem coordenada fictícia por centro da cidade.
-  if(lat===null&&endereco){
+  if(lat===null&&endereco&&!continuarSemMapa){
     try{
       const partes=endereco.split(',');
       const geo=await tentarGeocodar({
@@ -5784,6 +5830,17 @@ async function salvarChamadoInterno(){
       }
     }catch(e){console.warn('[V19] geocodificação:',e.message);}
   }
+  if(lat===null&&!continuarSemMapa){
+    v19AvisoLocalizacaoChave=chaveLocalizacao;
+    const aviso=document.getElementById('v19-aviso-localizacao-int');
+    if(aviso){aviso.style.display='block';aviso.scrollIntoView({behavior:'smooth',block:'nearest'});}
+    v19AberturaInternaOcupada=false;
+    if(botao){botao.disabled=false;botao.textContent='✅ Registrar chamado →';}
+    return;
+  }
+  const aviso=document.getElementById('v19-aviso-localizacao-int');
+  if(aviso) aviso.style.display='none';
+  v19AvisoLocalizacaoChave=null;
   try{
     // Todos os campos administrativos (consórcio, protocolo, status,
     // abertura, SLA e autor do histórico) vêm exclusivamente do banco.
