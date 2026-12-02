@@ -2765,7 +2765,7 @@ function closeDrawer(){document.getElementById('drawer').classList.remove('open'
 function showDTab(id,el){document.querySelectorAll('.dw-tc').forEach(t=>t.classList.remove('on'));document.querySelectorAll('.dtab').forEach(t=>t.classList.remove('on'));document.getElementById('dw-tc-'+id).classList.add('on');if(el)el.classList.add('on');if(id==='materiais'&&typeof renderMateriaisChamado==='function')renderMateriaisChamado();if(id==='historico'&&typeof window.v19CarregarHistoricoChamado==='function')window.v19CarregarHistoricoChamado();}
 
 // ═══ STATUS ═══
-const s2s=['Recebido','Em programação','Em execução','Aguard. material','Concluído'];
+const s2s=['Recebido','Em programação','Em execução','Aguardando Garantia LED','Concluído'];
 // Step 0 = Recebido é automático — bloquear clique manual
 const s2sLabel={'Recebido':'Recebido','Em programação':'Em programação','Em execução':'Em execução','Aguard. material':'Aguard. material','Concluído':'Concluído','Aguardando Garantia LED':'⚡ Garantia LED'};
 const s2c=['#1251A3','#B45309','#0D7A55','#6D28D9','#10B981'];
