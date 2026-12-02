@@ -2053,28 +2053,37 @@ function vChamados(b,t,a){
   // Status em lote: reutiliza a mesma RPC autenticada e as mesmas regras
   // de cada chamado individual; nenhum UPDATE REST ou atalho ao RLS.
   let v19LoteStatusEmExecucao=false;
-  window.alterarStatusLote=async function(){
+  window.alterarStatusLote=async function(alvoSolicitado){
     if(v19LoteStatusEmExecucao||v19StatusBusy)return;
     const ids=[...SEL];
     if(!ids.length){showToast('Selecione ao menos um chamado.','aviso');return;}
-    const entrada=window.prompt(
-      'Alterar status dos chamados selecionados. Digite: 1 = Em programação; 2 = Em execução; 3 = Aguard. material.\nPara concluir, use o fluxo individual de conclusão.'
-    );
-    if(entrada===null)return;
-    const alvo=({'1':'Em programação','2':'Em execução','3':'Aguard. material'})[entrada.trim()];
-    if(!alvo){showToast('Informe 1, 2 ou 3.','erro');return;}
-    const passo={'Em programação':1,'Em execução':2,'Aguard. material':3}[alvo];
-    const elegiveis=ids.map(id=>DB.chamados.find(c=>c.id===id)).filter(c=>
-      c&&c._supaId&&v19PassoPermitido(c,passo));
+    // Nao aplicar fluxos especiais de conclusao ou garantia por engano.
+    // Essas operacoes continuam usando a confirmacao individual auditada.
+    if(alvoSolicitado==='Concluído'||alvoSolicitado==='Aguardando Garantia LED'){
+      showToast('Conclusão e Garantia LED exigem o fluxo individual de cada chamado. Nenhum status foi alterado.','aviso');
+      return;
+    }
+    const alvo=alvoSolicitado==='Em programação'||alvoSolicitado==='Em execução'?
+      alvoSolicitado:null;
+    if(!alvo){
+      showToast('Selecione Em programação ou Em execução. Nenhum status foi alterado.','erro');
+      return;
+    }
+    const passo=alvo==='Em programação'?1:2;
+    const candidatos=ids.map(id=>DB.chamados.find(c=>c.id===id));
+    const elegiveis=candidatos.filter(c=>c&&c._supaId&&v19PassoPermitido(c,passo));
     const ignorados=ids.length-elegiveis.length;
     if(!elegiveis.length){
-      showToast('Nenhum chamado selecionado permite este status.','erro');return;
+      showToast('Nenhum dos '+ids.length+' chamados selecionados permite retornar para '+alvo+
+        '. Verifique se ja estao nesse status, concluidos ou em garantia.','aviso');
+      return;
     }
     if(elegiveis.length>100){
-      showToast('Selecione no máximo 100 chamados por operação.','erro');return;
+      showToast('Selecione no máximo 100 chamados elegíveis por operação.','erro');return;
     }
     if(!window.confirm('Alterar '+elegiveis.length+' chamado(s) para "'+alvo+
-       '"? '+ignorados+' não elegível(is) serão ignorados. O servidor gravará cada alteração e histórico.'))return;
+      '"? '+ignorados+' selecionado(s) sem transição permitida serão mantidos. '+
+      'O histórico registrará cada mudança.'))return;
     v19LoteStatusEmExecucao=true;v19StatusBusy=true;
     let ok=0,erros=0;
     const falhas=[];
@@ -2099,7 +2108,11 @@ function vChamados(b,t,a){
         showToast('Atualize a página para conferir os estados reais no servidor.','aviso');
       }
       showToast('Status em lote: '+ok+' atualizado(s), '+erros+' erro(s), '+
-        ignorados+' ignorado(s).'+(falhas.length?' Veja o console para detalhes.':''),erros?'aviso':'ok');
+        ignorados+' mantido(s) sem alteração.',erros?'aviso':'ok');
+      if(falhas.length){
+        window.alert('Alguns chamados não foram atualizados:\n'+falhas.slice(0,15).join('\n')+
+          (falhas.length>15?'\n... e mais '+(falhas.length-15)+' erro(s).':''));
+      }
     }finally{v19StatusBusy=false;v19LoteStatusEmExecucao=false;}
   };
   window.cancelarSel=function(){SEL.clear();updateBulkBar();};
@@ -2302,7 +2315,8 @@ function v19PassoPermitido(c,i){
   if(!c||!podeMudarStatus(c)||c.completed_at||c.garantia_tipo||
       c.status==='Concluído'||c.status==='Aguardando Garantia LED')return false;
   const matriz={'Novo':[1],'Recebido':[1,2,3],'Em programação':[2,3],
-    'Em execução':[3],'Aguard. material':[2],'Aguardando material':[2],'Em atraso':[2]};
+    'Em execução':[1,3],'Aguard. material':[1,2],
+    'Aguardando material':[1,2],'Em atraso':[1,2]};
   return (matriz[c.status]||[]).includes(i);
 }
 // ═══ DRAWER ═══
