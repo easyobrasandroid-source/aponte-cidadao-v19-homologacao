@@ -835,6 +835,9 @@ const V19_WRITABLE_RPCS = new Set([
  'v19_garantia_planejar','v19_encaminhar_garantia_planejada',
  'v19_garantia_consultar_planejamento',
  'v19_concluir_garantia_com_consumo','v19_garantia_relatorio_consumos',
+ // Etapa 828: conclusao em lote de garantia somente sem materiais,
+ // validada novamente no servidor e usando os fluxos por perfil existentes.
+ 'v19_concluir_garantia_lote_sem_materiais',
  'v19_gerenciar_arquivamento','v19_listar_links_portais',
  'v19_links_portais_master','v19_gerenciar_link_portal'
 ]);
@@ -2055,14 +2058,86 @@ function vChamados(b,t,a){
   // Status em lote: reutiliza a mesma RPC autenticada e as mesmas regras
   // de cada chamado individual; nenhum UPDATE REST ou atalho ao RLS.
   let v19LoteStatusEmExecucao=false;
+  // Conclusao em lote: um chamado por RPC, com as mesmas autorizacoes das
+  // telas individuais. Sem update direto, sem baixar estoque automaticamente.
+  window.v19ConcluirSelecionados=async function(){
+    if(v19LoteStatusEmExecucao||v19StatusBusy)return;
+    const ids=[...SEL];
+    if(!ids.length){showToast('Selecione pelo menos um chamado.','aviso');return;}
+    const selecionados=ids.map(id=>DB.chamados.find(c=>c.id===id));
+    const elegiveis=selecionados.filter(c=>c&&c._supaId&&!c.arquivado_em&&
+      v19PodeConcluir(c)&&(!v19GarantiaLED(c)||!!c.updated_at));
+    const ignorados=ids.length-elegiveis.length;
+    const emGarantia=elegiveis.filter(c=>v19GarantiaLED(c)).length;
+    if(!elegiveis.length){
+      showToast('Nenhum chamado selecionado permite conclusão por este usuário.','aviso');
+      return;
+    }
+    if(elegiveis.length>100){
+      showToast('Selecione até 100 chamados elegíveis por operação.','aviso');
+      return;
+    }
+    const descricao='Concluir definitivamente '+elegiveis.length+' chamado(s) selecionado(s)? '+
+      (ignorados?ignorados+' sem permissão ou já concluído(s) serão mantidos. ':'')+
+      (emGarantia?emGarantia+' em Garantia LED serão concluídos somente se não houver materiais vinculados. ':'')+
+      'O histórico será registrado para cada conclusão. Esta ação não pode ser desfeita pelo lote.';
+    if(!window.confirm(descricao))return;
+    v19LoteStatusEmExecucao=true;v19StatusBusy=true;
+    const botao=document.getElementById('v19-btn-concluir-lote');
+    if(botao){botao.disabled=true;botao.textContent='Concluindo...';}
+    let ok=0,erros=0;
+    const falhas=[];
+    try{
+      for(const c of elegiveis){
+        try{
+          const garantia=v19GarantiaLED(c);
+          const rpc=garantia?'v19_concluir_garantia_lote_sem_materiais':
+            'v19_atualizar_status_chamado';
+          const payload=garantia?
+            {p_chamado_id:c._supaId,p_atualizado_em:c.updated_at}:
+            {p_chamado_id:c._supaId,p_novo_status:'Concluído'};
+          const resp=await sbFetch('rpc/'+rpc,'POST',payload);
+          if(resp?.ok!==true||resp.status!=='Concluído'||!resp.completed_at)
+            throw new Error('O servidor não confirmou a conclusão.');
+          ok++;
+          SEL.delete(c.id);
+        }catch(e){
+          erros++;
+          falhas.push(c.protocolo+': '+e.message);
+          console.warn('[V19] Conclusão em lote recusada:',c.protocolo,e);
+        }
+      }
+      const atualizado=await carregarChamadosDoBanco();
+      if(atualizado){
+        updateBulkBar();
+        refreshChamadosView();
+      }else{
+        showToast('Recarregue a página para conferir os status finais no servidor.','aviso');
+      }
+      showToast('Conclusão em lote: '+ok+' concluído(s), '+erros+
+        ' não concluído(s), '+ignorados+' sem alteração.',
+        erros?'aviso':'ok');
+      if(falhas.length){
+        window.alert('Não foi possível concluir alguns chamados:'+String.fromCharCode(10)+
+          falhas.slice(0,15).join(String.fromCharCode(10))+
+          (falhas.length>15?String.fromCharCode(10)+'... e mais '+(falhas.length-15)+' falha(s).':''));
+      }
+    }finally{
+      v19StatusBusy=false;
+      v19LoteStatusEmExecucao=false;
+      if(botao){botao.disabled=false;botao.textContent='✅ Concluído';}
+    }
+  };
   window.alterarStatusLote=async function(alvoSolicitado){
     if(v19LoteStatusEmExecucao||v19StatusBusy)return;
     const ids=[...SEL];
     if(!ids.length){showToast('Selecione ao menos um chamado.','aviso');return;}
-    // Nao aplicar fluxos especiais de conclusao ou garantia por engano.
-    // Essas operacoes continuam usando a confirmacao individual auditada.
-    if(alvoSolicitado==='Concluído'||alvoSolicitado==='Aguardando Garantia LED'){
-      showToast('Conclusão e Garantia LED exigem o fluxo individual de cada chamado. Nenhum status foi alterado.','aviso');
+    if(alvoSolicitado==='Concluído')
+      return window.v19ConcluirSelecionados();
+    // Encaminhamento para Garantia LED exige o tipo do defeito e eventual
+    // planejamento de estoque por chamado: permanece exclusivamente individual.
+    if(alvoSolicitado==='Aguardando Garantia LED'){
+      showToast('Encaminhar para Garantia LED exige triagem individual. Nenhum status foi alterado.','aviso');
       return;
     }
     const alvo=['Recebido','Em programação','Em execução'].includes(alvoSolicitado)?
@@ -2164,7 +2239,7 @@ function vChamados(b,t,a){
     <button class="btn" style="font-size:11px;padding:5px 11px;background:#FEF3C7;color:#92400E;border:1px solid #FDE68A;font-weight:600" onclick="alterarStatusLote('Em programação')">📋 Em programação</button>
     <button class="btn" style="font-size:11px;padding:5px 11px;background:#D1FAE5;color:#065F46;border:1px solid #6EE7B7;font-weight:600" onclick="alterarStatusLote('Em execução')">⚡ Em execução</button>
     <button class="btn" style="font-size:11px;padding:5px 11px;background:#FFF8DC;color:#B8860B;border:1.5px solid #DAA520;font-weight:600" onclick="alterarStatusLote('Aguardando Garantia LED')">⚡ Garantia LED (individual)</button>
-    <button class="btn btn-concluir" style="font-size:11px;padding:5px 12px" onclick="alterarStatusLote('Concluído')">✅ Concluído</button>
+    <button class="btn btn-concluir" id="v19-btn-concluir-lote" style="font-size:11px;padding:5px 12px" onclick="alterarStatusLote('Concluído')">✅ Concluído</button>
     <button class="btn btn-ghost" style="font-size:11px;margin-left:auto" onclick="cancelarSel()">✕ Cancelar seleção</button>
   </div>
   <div class="tcard">
