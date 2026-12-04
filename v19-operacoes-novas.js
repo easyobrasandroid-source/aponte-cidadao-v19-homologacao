@@ -16,9 +16,22 @@ function block(parent){return elem('div',parent,null,'background:white;border:1p
 function title(parent,label,subtitle){elem('h3',parent,label,'font-size:18px;font-weight:800;margin:0 0 8px;');if(subtitle)elem('p',parent,subtitle,'font-size:12px;color:#64748b;line-height:1.5;margin:0 0 15px;');}
 function err(parent,e){elem('p',parent,String(e?.message||e),'font-size:12px;color:#b91c1c;margin-top:8px;');}
 const ctx=()=>({body:document.getElementById('main-body'),title:document.getElementById('topbar-title'),actions:document.getElementById('topbar-actions')});
+// Permissão específica para Excluir (arquivamento reversível):
+// Master e SOMENTE os UUIDs dos gestores principais de cada consórcio.
+// Os demais perfis mantêm apenas a permissão antiga de arquivar chamados próprios.
+function canExclude(c){
+ if(!CU||!c?._supaId)return false;
+ if(CU.perfil==='master')return true;
+ if(CU.perfil!=='consorcio'||!CU.id||!CU.consorcio_id||
+    CU.consorcio_id!==c.consorcio_id)return false;
+ return (CU.id==='3425ea1a-e9cc-4709-a225-561b4de4bdd8' &&
+     CU.consorcio_id==='8fb9ffc2-9b36-43d2-8809-c6f26a943db3') ||
+   (CU.id==='01b267a0-f0c2-471f-a171-3c50fcb59111' &&
+     CU.consorcio_id==='73cc692f-d184-488c-b289-b73f774a303d');
+}
 function canArchive(c){
  if(!CU||!rolesArq.has(CU.perfil)||!c?._supaId)return false;
- if(CU.perfil==='master')return true;
+ if(canExclude(c))return true;
  return CU.consorcio_id===c.consorcio_id &&
    !!CU.id && c.aberto_por_usuario_id===CU.id &&
    (CU.perfil==='consorcio'||(CU.perfil==='empresa'&&
@@ -28,9 +41,16 @@ function loadArchived(){return sbFetch('chamados?arquivado_em=not.is.null&select
 async function changeArchive(c,action){
  if(!canArchive(c))return;
  const archive=action==='arquivar';
- const reason=archive?window.prompt('Informe o motivo do arquivamento do protocolo '+c.protocolo+' (obrigatório):',''):null;
+ const exclusao=archive&&canExclude(c);
+ const reason=archive?window.prompt(
+   'Informe o motivo da '+(exclusao?'exclusão':'arquivamento')+
+   ' do protocolo '+c.protocolo+' (obrigatório):',''):null;
  if(archive&&(reason===null||reason.trim().length<3))return;
- if(!window.confirm((archive?'Arquivar':'Restaurar')+' o chamado '+c.protocolo+'? O histórico e os materiais serão preservados.'))return;
+ if(!window.confirm((archive?(exclusao?'Excluir':'Arquivar'):'Restaurar')+
+   ' o chamado '+c.protocolo+'? '+
+   (exclusao?'Ele sairá das listas operacionais e poderá ser restaurado em "Chamados excluídos". ':
+    'O chamado permanecerá disponível para restauração. ')+
+   'O histórico e os materiais serão preservados.'))return;
  try{
  const result=await sbFetch('rpc/v19_gerenciar_arquivamento','POST',
  {p_chamado_id:c._supaId,p_acao:action,p_atualizado_em:c.updated_at,p_motivo:reason});
@@ -46,7 +66,8 @@ async function changeArchive(c,action){
  // Buscar novamente do banco; a view tambem inicia uma consulta fresca.
  const atualizado=await carregarChamadosDoBanco();
  if(!atualizado)showToast('Operação concluída; listagem será sincronizada novamente.','aviso');
- else showToast(archive?'Chamado arquivado com histórico preservado.':'Chamado restaurado.','ok');
+ else showToast(archive?(exclusao?'Chamado excluído da operação, com histórico preservado. Pode ser restaurado.':
+   'Chamado arquivado com histórico preservado.'):'Chamado restaurado.','ok');
  if(archive)showView('chamados');else showView('excluidos');
  }catch(e){showToast('Não foi possível '+(archive?'arquivar':'restaurar')+': '+String(e.message||e),'erro');}
 }
@@ -55,6 +76,9 @@ window.v19AcoesChamadoArquivo=function(c){
  if(!foot)return;
  let b=document.getElementById('v19-arquivar-chamado');
  if(!b){b=button(foot,'🗃 Arquivar chamado',()=>{if(CC)void changeArchive(CC,'arquivar');},'danger');b.id='v19-arquivar-chamado';}
+ b.textContent=canExclude(c)?'🗑 Excluir chamado':'🗃 Arquivar chamado';
+ b.title=canExclude(c)?'Retira o chamado da operação, preservando histórico e estoque; restauração disponível.':
+   'Arquiva chamado criado por este usuário, sem apagar histórico nem movimentações.';
  b.style.display=canArchive(c)?'':'none';
 };
 async function v19MasterExcluirPermanentemente(itens){
