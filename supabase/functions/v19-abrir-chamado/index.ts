@@ -710,8 +710,13 @@ Deno.serve(async (req: Request): Promise<Response> => {
     }
     // Somente leitura apos a foto: o protocolo numerico tem sua origem no
     // trigger do banco. Nunca derivar sequencia no navegador ou na Edge.
-    let numeroPublico: string | null = null;
-    try {
+    let numeroPublico: string | null =
+      typeof created.data.protocolo_numerico === "string" &&
+      /^[0-9]{13}$/.test(created.data.protocolo_numerico)
+        ? created.data.protocolo_numerico : null;
+    // Compatibilidade temporária para RPCs antigas: consulta adicional,
+    // sem alterar o identificador legado utilizado por fotos/idempotência.
+    if (!numeroPublico) try {
       const numeroResp = await fetch(
         supabaseUrl.replace(/\/+$/, "") + "/rest/v1/chamados?select=protocolo_numerico&id=eq." +
         encodeURIComponent(String(created.data.id)) +
