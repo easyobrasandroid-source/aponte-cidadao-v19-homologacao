@@ -152,13 +152,14 @@
       '<td style="text-align:left;font-weight:700;border-top:2px solid #94a3b8">'+r.total+'</td>'+
       '</tr></tbody></table>';
   }
+  function periodoBaseRelatorio(){return document.getElementById('rf-dataRef')?.value==='conclusao'?'conclusão':'abertura';}
   function avisoAtendimentos(dados){
     const r=resumoAtendimentos(dados);
     return 'Total de chamados atendidos: '+r.total+' = '+r.concluidos+
       ' concluídos + '+r.parciais+' parciais (Aguardando Garantia LED). '+
       (r.semEmpresa? r.semEmpresa+' chamados atendidos sem empresa vinculada, não atribuídos. ':'')+
       'Um chamado conta no máximo uma vez pelo status atual. '+
-      'Contagem exclusivamente por número de chamado, sem multiplicar por visitas. Período filtrado pela data de abertura do chamado.';
+      'Contagem exclusivamente por número de chamado, sem multiplicar por visitas. Quando informado, período filtrado pela data de '+periodoBaseRelatorio()+' do chamado (horário de Brasília).';
   }
   function source(tipo){
     if(tipo==='estoque'){
@@ -267,7 +268,7 @@
           'Concluídos':r.concluidos,'Parciais (Garantia LED)':r.parciais,
           'Total de chamados atendidos':r.total});
         linhas.push({'Empresa':'METODOLOGIA',
-          'Consórcio':'Um chamado por status atual; não equivale a viagens. Filtro de período pela abertura.'});
+          'Consórcio':'Um chamado por status atual; não equivale a viagens. Filtro de período pela '+periodoBaseRelatorio()+' (horário de Brasília).'});
         if(r.semEmpresa)linhas.push({'Empresa':'SEM EMPRESA VINCULADA',
           'Consórcio':r.semEmpresa+' chamados atendidos sem atribuição; não entram na contagem empresarial.'});
         const resumoWs=XLSX.utils.json_to_sheet(linhas);
@@ -298,6 +299,7 @@
           {'Indicador':'Não concluídos com SLA não apurável','Valor':abertosSemResultado},
           {'Indicador':'Cumprimento de SLA entre conclusões avaliáveis','Valor':
             avaliados.length?(100*noPrazo/avaliados.length).toFixed(1)+'% ('+noPrazo+'/'+avaliados.length+')':'Não apurável (0 conclusões avaliáveis)'},
+          {'Indicador':'Critério do período','Valor':'Data de '+periodoBaseRelatorio()+' (horário de Brasília)'},
           {'Indicador':'Nota','Valor':'Estimativa por dias corridos (1 dia = 24 horas). Taxa calculada somente entre conclusões avaliáveis, nunca entre todos os chamados. Valores de tempo em horas e dias são arredondados apenas para exibição. Pausas sem histórico verificável impedem avaliar o SLA.'}
         ];
         const wr=XLSX.utils.json_to_sheet(resumo);
@@ -396,6 +398,7 @@
         'Saídas e devoluções incluem somente movimentações associadas ao estoque de origem '+
         '(empresa_id e estoque_id identificados). Movimentos legados sem vínculo não entram '+
         'nesses indicadores. Contratado menos disponível não representa consumo comprovado.</p>';
+      if(tipo!=='estoque')note='<p><b>Período dos chamados:</b> data de '+esc(periodoBaseRelatorio())+' (horário de Brasília).</p>'+note;
       const win=window.open('','_blank');
       if(!win)throw new Error('O navegador bloqueou a janela de PDF; permita pop-ups e tente novamente.');
       const doc='<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Aponte V19 '+esc(label[tipo])+

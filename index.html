@@ -3865,7 +3865,7 @@ function vRelatorios(b,t,a){
   a.innerHTML=`<span style="font-size:11px;color:var(--gray-400)">Dados em tempo real do sistema</span>`;
 
   // ── Estado dos filtros (escopo da view) ──
-  let RF={cidade:'',consorcio:'',empresa:'',tipo:'',status:'',bairro:'',dtIni:'',dtFim:'',sla:'',matStatus:'',area:''};
+  let RF={cidade:'',consorcio:'',empresa:'',tipo:'',status:'',bairro:'',dtIni:'',dtFim:'',dataRef:'abertura',sla:'',matStatus:'',area:''};
 
   // ── Dados únicos para os selects ──
   const cidades=[...new Set(DB.chamados.map(c=>c.cidade))].sort();
@@ -3890,6 +3890,18 @@ function vRelatorios(b,t,a){
   // Tipos não são derivados apenas dos chamados: o catálogo do Master
   // inclui também problemas ativos ainda não utilizados.
   const bairros=[...new Set(DB.chamados.map(c=>c.bairro).filter(Boolean))].sort();
+  // Datas comparadas no calendário de Brasília, independentemente do navegador.
+  const rfFormatoBrasilia=new Intl.DateTimeFormat('en-US',{
+    timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'
+  });
+  const rfDiaBrasilia=valor=>{
+    if(!valor)return '';
+    const d=new Date(valor);
+    if(!Number.isFinite(d.getTime()))return '';
+    const partes=rfFormatoBrasilia.formatToParts(d);
+    const get=tipo=>partes.find(p=>p.type===tipo)?.value||'';
+    return get('year')+'-'+get('month')+'-'+get('day');
+  };
 
   // ── Filtragem — exposta no window para os onclick do innerHTML ──
   window._rfFiltrarChamados=function(){
@@ -3910,8 +3922,15 @@ function vRelatorios(b,t,a){
       else r=r.filter(c=>c.status===RF.status);
     }
     if(RF.bairro)  r=r.filter(c=>c.bairro===RF.bairro);
-    if(RF.dtIni)   r=r.filter(c=>c.created_at&&new Date(c.created_at)>=new Date(RF.dtIni));
-    if(RF.dtFim)   r=r.filter(c=>c.created_at&&new Date(c.created_at)<=new Date(RF.dtFim+'T23:59:59'));
+    // Abertura preserva a regra antiga; conclusão exige status e data final.
+    if(RF.dataRef==='conclusao')r=r.filter(c=>c.status==='Concluído'&&!!c.completed_at);
+    if(RF.dtIni||RF.dtFim){
+      const campoData=RF.dataRef==='conclusao'?'completed_at':'created_at';
+      r=r.filter(c=>{
+        const dia=rfDiaBrasilia(c[campoData]);
+        return !!dia&&(!RF.dtIni||dia>=RF.dtIni)&&(!RF.dtFim||dia<=RF.dtFim);
+      });
+    }
     if(RF.area)    r=r.filter(c=>c.area===RF.area);
     if(RF.sla==='ok')     r=r.filter(c=>window.v19StatusSLA?.(c).estado==='Concluído no prazo'||window.v19StatusSLA?.(c).estado==='Em andamento no prazo');
     if(RF.sla==='atraso') r=r.filter(c=>['Em atraso','Concluído fora do prazo'].includes(window.v19StatusSLA?.(c).estado));
@@ -3938,17 +3957,17 @@ function vRelatorios(b,t,a){
     return mats;
   };
   window._rfLimpar=function(){
-    ['rf-cidade','rf-consorcio','rf-empresa','rf-tipo','rf-status','rf-bairro','rf-dtIni','rf-dtFim','rf-sla','rf-matStatus','rf-area'].forEach(id=>{
-      const el=document.getElementById(id);if(el)el.value='';
+    ['rf-cidade','rf-consorcio','rf-empresa','rf-tipo','rf-status','rf-bairro','rf-dtIni','rf-dtFim','rf-dataRef','rf-sla','rf-matStatus','rf-area'].forEach(id=>{
+      const el=document.getElementById(id);if(el)el.value=id==='rf-dataRef'?'abertura':'';
     });
-    RF={cidade:'',consorcio:'',empresa:'',tipo:'',status:'',bairro:'',dtIni:'',dtFim:'',sla:'',matStatus:'',area:''};
+    RF={cidade:'',consorcio:'',empresa:'',tipo:'',status:'',bairro:'',dtIni:'',dtFim:'',dataRef:'abertura',sla:'',matStatus:'',area:''};
     window._rfBuscar();
   };
   window._rfLerFiltros=function(){
     const g=id=>document.getElementById(id)?.value||'';
     RF.cidade=g('rf-cidade');RF.consorcio=g('rf-consorcio');RF.empresa=g('rf-empresa');RF.tipo=g('rf-tipo');
     RF.status=g('rf-status');RF.bairro=g('rf-bairro');RF.dtIni=g('rf-dtIni');
-    RF.dtFim=g('rf-dtFim');RF.sla=g('rf-sla');RF.matStatus=g('rf-matStatus');
+    RF.dtFim=g('rf-dtFim');RF.dataRef=g('rf-dataRef')||'abertura';RF.sla=g('rf-sla');RF.matStatus=g('rf-matStatus');
     RF.area=g('rf-area');
   };
   window._rfBuscar=function(){
@@ -3973,7 +3992,11 @@ function vRelatorios(b,t,a){
       RF.matStatus==='atencao'&&mats.length>0?'var(--amber)':'var(--green)';
     const fundoEstoque=crit>0?'var(--red-light)':
       RF.matStatus==='atencao'&&mats.length>0?'var(--amber-light)':'var(--green-light)';
-    const ativos=Object.values(RF).filter(v=>v!=='').length;
+    const ativos=Object.entries(RF).filter(([chave,v])=>v!==''&&(chave!=='dataRef'||v!=='abertura')).length;
+    const avisoPeriodo=document.getElementById('rf-aviso-periodo');
+    if(avisoPeriodo)avisoPeriodo.textContent=RF.dataRef==='conclusao'
+      ?'Período pela data de conclusão (horário de Brasília). Só entram chamados concluídos; atendimentos em garantia pendente ficam fora.'
+      :'Período pela data de abertura (horário de Brasília). Para serviços executados no dia, escolha Conclusão.';
 
     // Badge
     const badgeEl=document.getElementById('rf-badge');
@@ -4072,6 +4095,14 @@ function vRelatorios(b,t,a){
       </div>
     </div>
     ${CU?.perfil==='master'?'<div class="field" style="margin-bottom:8px;max-width:400px"><label>Consórcio</label><select id="rf-consorcio"><option value="">Todos os consórcios</option>'+catalogoConsorcios.map(c=>'<option value="'+c.id+'">'+escaparCidadeHTML(c.nome)+'</option>').join('')+'</select></div>':''}
+    <!-- CRITÉRIO DA DATA: abertura segue como padrão anterior -->
+    <div class="field" style="margin-bottom:8px;max-width:280px">
+      <label for="rf-dataRef">Filtrar período dos chamados pela data de</label>
+      <select id="rf-dataRef" aria-label="Filtrar período dos chamados pela data de">
+        <option value="abertura" selected>Abertura (padrão)</option>
+        <option value="conclusao">Conclusão</option>
+      </select>
+    </div>
     <!-- LINHA 2 -->
     <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:12px">
       <div class="field"><label>Data inicial</label><input type="date" id="rf-dtIni"></div>
@@ -4108,6 +4139,7 @@ function vRelatorios(b,t,a){
         🔍 Buscar / Aplicar filtros
       </button>
     </div>
+    <div id="rf-aviso-periodo" role="status" style="margin-top:8px;font-size:11px;color:var(--gray-600)"></div>
   </div>
 
   <!-- PREVIEW -->
@@ -6400,7 +6432,7 @@ window.addEventListener('DOMContentLoaded', ()=>{
 <script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" defer onload="v19InitTurnstile()" onerror="console.warn('[Portal] Turnstile não carregou')"></script>
 <script src="./v19.js?v=821-numero-global" defer></script>
 <script src="./v19-fotos.js?v=663-historico-unico" defer></script>
-<script src="./v19-relatorios.js?v=815-reclamante" defer></script>
+<script src="./v19-relatorios.js?v=830-data-conclusao" defer></script>
 <script src="./v19-config.js?v=821-numero-global" defer></script>
 <script src="./v19-tipos.js" defer></script>
 <script src="./v19-assumir.js?v=817-protocolo-reincidencia" defer></script>
