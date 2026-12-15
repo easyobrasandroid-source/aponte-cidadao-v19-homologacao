@@ -152,7 +152,8 @@
       '<td style="text-align:left;font-weight:700;border-top:2px solid #94a3b8">'+r.total+'</td>'+
       '</tr></tbody></table>';
   }
-  function periodoBaseRelatorio(){return document.getElementById('rf-dataRef')?.value==='conclusao'?'conclusão':'abertura';}
+  // O período aplicado na última busca, não o valor ainda não pesquisado na tela.
+  function periodoBaseRelatorio(){return window._rfPeriodoAplicado==='conclusao'?'conclusão':'abertura';}
   function avisoAtendimentos(dados){
     const r=resumoAtendimentos(dados);
     return 'Total de chamados atendidos: '+r.total+' = '+r.concluidos+
