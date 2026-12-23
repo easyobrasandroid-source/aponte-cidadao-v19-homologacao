@@ -4629,16 +4629,16 @@ function vUsuarios(b,t,a){
       return`<tr>
         <td>
           <div style="display:flex;align-items:center;gap:10px">
-            <div style="width:32px;height:32px;border-radius:50%;background:${u.cor};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;flex-shrink:0">${u.av}</div>
+            <div style="width:32px;height:32px;border-radius:50%;background:${u.cor};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;flex-shrink:0">${escaparCidadeHTML(u.av)}</div>
             <div>
-              <div style="font-size:13px;font-weight:600">${u.nome}</div>
-              <div style="font-size:11px;color:var(--gray-400)">${u.email}</div>
+              <div style="font-size:13px;font-weight:600">${escaparCidadeHTML(u.nome)}</div>
+              <div style="font-size:11px;color:var(--gray-400)">${escaparCidadeHTML(u.email)}</div>
             </div>
           </div>
         </td>
         <td><span style="background:${pi.bg};color:${pi.cor};font-size:10px;font-weight:700;padding:3px 9px;border-radius:20px">${pi.ico} ${pi.label}</span></td>
-        <td style="font-size:12px;font-weight:500">${u.org||'—'}</td>
-        <td style="font-size:11px;color:var(--gray-500)">${u.cargo||'—'}</td>
+        <td style="font-size:12px;font-weight:500">${escaparCidadeHTML(u.org||'—')}</td>
+        <td style="font-size:11px;color:var(--gray-500)">${escaparCidadeHTML(u.cargo||'—')}</td>
         <td style="font-size:11px;color:var(--gray-400)">${dt}</td>
         <td>
           <div style="display:flex;align-items:center;gap:10px">
@@ -5004,7 +5004,7 @@ function salvarUsuario(){
       const lista=getUsers();
       if(tb) tb.innerHTML=`${lista.map(u=>{
         const pi={master:{ico:'👑',lbl:'Admin Master',cor:'#D97706',bg:'#FEF3C7'},consorcio:{ico:'🏛',lbl:'Consórcio',cor:'var(--brand)',bg:'var(--brand-light)'},prefeitura:{ico:'🏛',lbl:'Prefeitura',cor:'var(--green)',bg:'var(--green-light)'},empresa:{ico:'🏢',lbl:'Empresa',cor:'var(--red)',bg:'var(--red-light)'},garantia:{ico:'⚡',lbl:'Garantia LED',cor:'#B8860B',bg:'#FFF8DC'}}[u.perfil]||{ico:'👤',lbl:'—',cor:'#6B7280',bg:'#F3F4F6'};
-        return`<tr><td><div style="display:flex;align-items:center;gap:10px"><div style="width:32px;height:32px;border-radius:50%;background:${u.cor};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;flex-shrink:0">${u.av}</div><div><div style="font-size:13px;font-weight:600">${u.nome}</div><div style="font-size:11px;color:var(--gray-400)">${u.email}</div></div></div></td><td><span style="background:${pi.bg};color:${pi.cor};font-size:10px;font-weight:700;padding:3px 9px;border-radius:20px">${pi.ico} ${pi.lbl}</span></td><td style="font-size:12px;font-weight:500">${u.org||'—'}</td><td style="font-size:11px;color:var(--gray-500)">${u.cargo||'—'}</td><td style="font-size:11px;color:var(--gray-400)">${new Date(u.criado_em).toLocaleDateString('pt-BR')}</td><td><div style="display:flex;align-items:center;gap:10px"><div class="toggle ${u.status==='inativo'?'off':''}" onclick="toggleStatusUser('${u.id}',this)"></div><span style="font-size:11px;font-weight:600;color:${u.status==='ativo'?'var(--green)':'var(--gray-400)'}">${u.status==='ativo'?'Ativo':'Inativo'}</span></div></td><td><div style="display:flex;gap:5px"><button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="abrirModalUsuario('${u.id}')">✏️ Editar</button><button style="padding:4px 8px;border:1px solid var(--gray-200);border-radius:var(--radius-sm);background:#fff;cursor:pointer;font-size:11px;color:var(--gray-400)" onclick="confirmarExcluir('${u.id}')" title="Excluir">🗑</button></div></td></tr>`;
+        return`<tr><td><div style="display:flex;align-items:center;gap:10px"><div style="width:32px;height:32px;border-radius:50%;background:${u.cor};display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#fff;flex-shrink:0">${escaparCidadeHTML(u.av)}</div><div><div style="font-size:13px;font-weight:600">${escaparCidadeHTML(u.nome)}</div><div style="font-size:11px;color:var(--gray-400)">${escaparCidadeHTML(u.email)}</div></div></div></td><td><span style="background:${pi.bg};color:${pi.cor};font-size:10px;font-weight:700;padding:3px 9px;border-radius:20px">${pi.ico} ${pi.lbl}</span></td><td style="font-size:12px;font-weight:500">${escaparCidadeHTML(u.org||'—')}</td><td style="font-size:11px;color:var(--gray-500)">${escaparCidadeHTML(u.cargo||'—')}</td><td style="font-size:11px;color:var(--gray-400)">${new Date(u.criado_em).toLocaleDateString('pt-BR')}</td><td><div style="display:flex;align-items:center;gap:10px"><div class="toggle ${u.status==='inativo'?'off':''}" onclick="toggleStatusUser('${u.id}',this)"></div><span style="font-size:11px;font-weight:600;color:${u.status==='ativo'?'var(--green)':'var(--gray-400)'}">${u.status==='ativo'?'Ativo':'Inativo'}</span></div></td><td><div style="display:flex;gap:5px"><button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="abrirModalUsuario('${u.id}')">✏️ Editar</button><button style="padding:4px 8px;border:1px solid var(--gray-200);border-radius:var(--radius-sm);background:#fff;cursor:pointer;font-size:11px;color:var(--gray-400)" onclick="confirmarExcluir('${u.id}')" title="Excluir">🗑</button></div></td></tr>`;
       }).join('')}`;
     }
     // Atualizar cards
