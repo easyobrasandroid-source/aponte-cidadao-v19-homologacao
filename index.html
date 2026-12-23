@@ -2003,16 +2003,16 @@ function vChamados(b,t,a){
         <td onclick="event.stopPropagation()" style="width:36px;padding:11px 8px">
           <input type="checkbox" ${checked} style="width:15px;height:15px;accent-color:var(--brand);cursor:pointer" onchange="toggleSel('${c.id}',this.checked)">
         </td>
-        <td><span class="proto-link" title="${String(c.protocolo||'').replace(/&/g,'&amp;').replace(/\"/g,'&quot;').replace(/</g,'&lt;')}">${c.protocolo.length>24?c.protocolo.slice(0,8)+'…'+c.protocolo.slice(-11):c.protocolo}</span>${reinc?'<div style="font-size:10px;color:#986111;margin-top:4px;font-weight:700">↻ Reincidência · '+v19ReincidenciaTexto(reinc.dias_apos_conclusao)+'</div>':''}</td>
-        <td>${c.cidade}</td>
+        <td><span class="proto-link" title="${String(c.protocolo||'').replace(/&/g,'&amp;').replace(/\"/g,'&quot;').replace(/</g,'&lt;')}">${escaparCidadeHTML(c.protocolo.length>24?c.protocolo.slice(0,8)+'…'+c.protocolo.slice(-11):c.protocolo)}</span>${reinc?'<div style="font-size:10px;color:#986111;margin-top:4px;font-weight:700">↻ Reincidência · '+v19ReincidenciaTexto(reinc.dias_apos_conclusao)+'</div>':''}</td>
+        <td>${escaparCidadeHTML(c.cidade)}</td>
         <td>${escaparCidadeHTML(c.bairro||'')}/${escaparCidadeHTML(c.endereco||'')}</td>
-        <td>💡 ${c.tipo}</td>
+        <td>💡 ${escaparCidadeHTML(c.tipo)}</td>
         <td><span style="background:${c.qtd>=3?'#FEE2E2':'#F3F4F6'};color:${c.qtd>=3?'var(--red)':'var(--gray-700)'};display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;font-size:11px;font-weight:700">${c.qtd}</span></td>
-        <td><span class="tag ${stm[c.status]||'tag-gray'}">${c.status}</span></td>
+        <td><span class="tag ${stm[c.status]||'tag-gray'}">${escaparCidadeHTML(c.status)}</span></td>
         <td>${slaHtml}</td>
-        <td>${c.empresa}</td>
+        <td>${escaparCidadeHTML(c.empresa)}</td>
         <td style="font-size:11px;color:var(--gray-500);white-space:nowrap">${fmtDT(c)}</td>
-        <td><span class="tag ${c.origem==='Público'?'tag-green':'tag-gray'}" style="font-size:10px">${c.origem}</span></td>
+        <td><span class="tag ${c.origem==='Público'?'tag-green':'tag-gray'}" style="font-size:10px">${escaparCidadeHTML(c.origem)}</span></td>
         <td onclick="event.stopPropagation()"><button class="btn btn-ghost" style="font-size:11px;padding:4px 10px" onclick="abrirDrawer('${c.id}')">👁 Ver</button></td>
       </tr>`;
     }).join('');
@@ -2430,7 +2430,7 @@ function abrirDrawer(id){
     'var(--green)':'var(--amber)';
   const descricaoSLA=sl?.estado||'Não apurável';
   const sufixoSLA=sl?.pausado?'':' (estimativa)';
-  document.getElementById('dw-chips').innerHTML=`<span class="tag ${stm[c.status]||'tag-gray'}">${c.status}</span><span style="font-size:11px;color:${sc};font-weight:600">⏱ ${descricaoSLA}${sufixoSLA}</span><span style="font-size:11px;color:var(--gray-400)">📍 ${c.cidade}</span>`+
+  document.getElementById('dw-chips').innerHTML=`<span class="tag ${stm[c.status]||'tag-gray'}">${escaparCidadeHTML(c.status)}</span><span style="font-size:11px;color:${sc};font-weight:600">⏱ ${escaparCidadeHTML(descricaoSLA+sufixoSLA)}</span><span style="font-size:11px;color:var(--gray-400)">📍 ${escaparCidadeHTML(c.cidade)}</span>`+
     (reincidenciasDoChamado.length?
       '<span style="background:#fff2d9;border:1px solid #e9c88b;color:#805414;'+
       'padding:3px 8px;font-size:10px;border-radius:20px;font-weight:800">↻ Reincidência · '+
@@ -2483,12 +2483,12 @@ function abrirDrawer(id){
   }
   document.getElementById('dw-dados').innerHTML=`<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px">
     <div><div class="card-title">Dados do chamado</div>
-      <div class="drow"><span class="dlbl">Cidade</span><span class="dval">${c.cidade}</span></div>
-      <div class="drow"><span class="dlbl">Tipo</span><span class="dval">${c.tipo}</span></div>
+      <div class="drow"><span class="dlbl">Cidade</span><span class="dval">${escaparCidadeHTML(c.cidade)}</span></div>
+      <div class="drow"><span class="dlbl">Tipo</span><span class="dval">${escaparCidadeHTML(c.tipo)}</span></div>
       <div class="drow"><span class="dlbl">Quantidade</span><span class="dval">${c.qtd} lâmpada(s)</span></div>
       <div class="drow"><span class="dlbl">Área</span><span class="dval"><span style="background:${c.area==='Rural'?'var(--green-light)':'var(--brand-light)'};color:${c.area==='Rural'?'var(--green)':'var(--brand)'};font-size:10px;font-weight:700;padding:2px 8px;border-radius:20px">${c.area==='Rural'?'🌾 Rural':'🏙 Urbana'}</span></span></div>
-      <div class="drow"><span class="dlbl">Empresa</span><span class="dval">${c.empresa}</span></div>
-      <div class="drow"><span class="dlbl">Origem</span><span class="dval"><span class="tag ${c.origem==='Público'?'tag-green':'tag-gray'}">${c.origem}</span></span></div>
+      <div class="drow"><span class="dlbl">Empresa</span><span class="dval">${escaparCidadeHTML(c.empresa)}</span></div>
+      <div class="drow"><span class="dlbl">Origem</span><span class="dval"><span class="tag ${c.origem==='Público'?'tag-green':'tag-gray'}">${escaparCidadeHTML(c.origem)}</span></span></div>
       ${c.origem==='Interno'?'<div class="drow"><span class="dlbl">Aberto por</span><span class="dval" id="dw-aberto-por"></span></div>':''}
     </div>
     <div><div class="card-title">Solicitante</div>
@@ -2498,7 +2498,7 @@ function abrirDrawer(id){
       <div class="drow"><span class="dlbl">Rua</span><span class="dval">${escaparCidadeHTML(v19RuaEndereco(c.endereco))}</span></div>
       <div class="drow"><span class="dlbl">Número</span><span class="dval">${escaparCidadeHTML(v19NumeroEndereco(c.endereco)||'Não informado')}</span></div>
       <div class="drow"><span class="dlbl">Bairro</span><span class="dval">${escaparCidadeHTML(c.bairro||'')}</span></div>
-      ${c.referencia?`<div class="drow"><span class="dlbl">Ref.</span><span class="dval">${c.referencia}</span></div>`:''}
+      ${c.referencia?`<div class="drow"><span class="dlbl">Ref.</span><span class="dval">${escaparCidadeHTML(c.referencia)}</span></div>`:''}
     </div>
     <div><div class="card-title" style="margin-top:0">Datas e prazos</div>
       <div class="drow"><span class="dlbl">Abertura</span><span class="dval">${c.created_at?new Date(c.created_at).toLocaleString('pt-BR'):(c.data+' '+(c.hora||''))}</span></div>
@@ -3632,7 +3632,8 @@ function showToast(msg, tipo){
   const toast=document.createElement('div');
   const cor=tipo==='erro'?'#B91C1C':tipo==='aviso'?'#B45309':'#065F46';
   const bg=tipo==='erro'?'#FEE2E2':tipo==='aviso'?'#FEF3C7':'#D1FAE5';
-  toast.innerHTML=msg;
+  // Mensagens de feedback são texto: nunca interpretar HTML de erros externos.
+  toast.textContent=String(msg??'');
   toast.style.cssText=`position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:${bg};color:${cor};padding:10px 20px;border-radius:20px;font-size:12px;font-weight:600;z-index:9999;opacity:0;transition:opacity .2s;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.2);border:1px solid ${cor}33`;
   document.body.appendChild(toast);
   setTimeout(()=>toast.style.opacity='1',10);
